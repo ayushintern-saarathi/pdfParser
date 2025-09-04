@@ -1,0 +1,6 @@
+<form method="POST" action="{% url 'fetch_data' %}">
+    {% csrf_token %}
+    <label>Enter Application No:</label>
+    <input type="text" name="application_no">
+    <button type="submit">Search</button>
+</form>

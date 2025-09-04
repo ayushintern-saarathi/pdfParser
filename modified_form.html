@@ -1,0 +1,1756 @@
+{% load static %}
+
+<!DOCTYPE html>
+
+<html style="width: 100%; height: 100%;">
+<head>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="IE=Edge" http-equiv="X-UA-Compatible">
+<meta charset="utf-8"/>
+<title></title>
+<link href="https://maxcdn.bootstrapcdn.com/font-awesome/4.6.1/css/font-awesome.min.css" rel="stylesheet"/>
+<link href="{% static 'formapp/assets/formviewer.css' %}" rel="stylesheet" type="text/css"/>
+<script src="{% static 'formapp/assets/formviewer.js' %}" type="text/javascript"></script>
+<script src="{% static 'formapp/assets/formvuapi.js' %}" type="text/javascript"></script>
+<script type="text/javascript">
+(function() {
+"use strict";
+
+/**
+ * Shorthand helper function to getElementById
+ * @param id
+ * @returns {Element}
+ */
+var d = function (id) {
+    return document.getElementById(id);
+};
+
+var ClassHelper = (function() {
+    return {
+        addClass: function(ele, name) {
+            var classes = ele.className.length !== 0 ? ele.className.split(" ") : [];
+            var index = classes.indexOf(name);
+            if (index === -1) {
+                classes.push(name);
+                ele.className = classes.join(" ");
+            }
+        },
+
+        removeClass: function(ele, name) {
+            var classes = ele.className.length !== 0 ? ele.className.split(" ") : [];
+            var index = classes.indexOf(name);
+            if (index !== -1) {
+                classes.splice(index, 1);
+            }
+            ele.className = classes.join(" ");
+        }
+    };
+})();
+
+var Button = {};
+
+FormViewer.on('ready', function(data) {
+    // Grab buttons
+    Button.zoomIn = d('btnZoomIn');
+    Button.zoomOut = d('btnZoomOut');
+
+    if (Button.zoomIn) {
+        Button.zoomIn.onclick = function(e) { FormViewer.zoomIn(); e.preventDefault(); };
+    }
+    if (Button.zoomOut) {
+        Button.zoomOut.onclick = function(e) { FormViewer.zoomOut(); e.preventDefault(); };
+    }
+
+    document.title = data.title ? data.title : data.fileName;
+    var pageLabels = data.pageLabels;
+    var btnPage = d('btnPage');
+    if (btnPage != null) {
+        btnPage.innerHTML = pageLabels.length ? pageLabels[data.page - 1] : data.page;
+        btnPage.title = data.page + " of " + data.pagecount;
+
+        FormViewer.on('pagechange', function(data) {
+            d('btnPage').innerHTML = pageLabels.length ? pageLabels[data.page - 1] : data.page;
+            d('btnPage').title = data.page + " of " + data.pagecount;
+        });
+    }
+
+    if (idrform.app) {
+        idrform.app.execFunc = idrform.app.execMenuItem;
+        idrform.app.execMenuItem = function (str) {
+            switch (str.toUpperCase()) {
+                case "FIRSTPAGE":
+                    idrform.app.activeDocs[0].pageNum = 0;
+                    FormViewer.goToPage(1);
+                    break;
+                case "LASTPAGE":
+                    idrform.app.activeDocs[0].pageNum = FormViewer.config.pagecount - 1;
+                    FormViewer.goToPage(FormViewer.config.pagecount);
+                    break;
+                case "NEXTPAGE":
+                    idrform.app.activeDocs[0].pageNum++;
+                    FormViewer.next();
+                    break;
+                case "PREVPAGE":
+                    idrform.app.activeDocs[0].pageNum--;
+                    FormViewer.prev();
+                    break;
+                default:
+                    idrform.app.execFunc(str);
+                    break;
+            }
+        }
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (e.target != null) {
+            switch (e.target.constructor) {
+                case HTMLInputElement:
+                case HTMLTextAreaElement:
+                case HTMLVideoElement:
+                case HTMLAudioElement:
+                case HTMLSelectElement:
+                    return;
+                default:
+                    break;
+            }
+        }
+        switch (e.keyCode) {
+            case 33: // Page Up
+                FormViewer.prev();
+                e.preventDefault();
+                break;
+            case 34: // Page Down
+                FormViewer.next();
+                e.preventDefault();
+                break;
+            case 37: // Left Arrow
+                data.isR2L ? FormViewer.next() : FormViewer.prev();
+                e.preventDefault();
+                break;
+            case 39: // Right Arrow
+                data.isR2L ? FormViewer.prev() : FormViewer.next();
+                e.preventDefault();
+                break;
+            case 36: // Home
+                FormViewer.goToPage(1);
+                e.preventDefault();
+                break;
+            case 35: // End
+                FormViewer.goToPage(data.pagecount);
+                e.preventDefault();
+                break;
+        }
+    });
+});
+
+window.addEventListener("beforeprint", function(event) {
+    FormViewer.setZoom(FormViewer.ZOOM_AUTO);
+});
+
+})();
+</script>
+<style type="text/css">
+.btn{border:0 none; height:30px; padding:0; width:30px; background-color:transparent; display:inline-block; margin:7px 5px 0; vertical-align:top; cursor:pointer; color:#fff;}
+.btn:hover{background-color:#0e1319; color:#eddbd9; border-radius:5px;}
+.page{box-shadow: 1px 1px 4px rgba(0, 0, 0, 0.3);}
+#formviewer{bottom:0; left:0; right:0; position:absolute; top:40px; background:#191f2f none repeat scroll 0 0;}
+body{padding:0px; margin:0px; background-color:#191f2f;}
+#FDFXFA_Menu{text-align:center; width:100%; z-index:9999; color:white;background-color:#707784; position:fixed; font-size:32px; margin:0px; opacity:0.8; top:0px; min-width:300px; min-height: 40px;}
+#FDFXFA_Menu a{cursor:pointer; border-radius:5px; padding:5px; font-family: IDRSymbols; margin:5px 10px 5px 10px;}
+#FDFXFA_PageLabel{padding-left:5px;font-size:20px}
+#FDFXFA_PageCount{padding-right:5px;font-size:20px}
+#FDFXFA_Menu a:hover{background-color:#0e1319; color:#eddbd9;}
+#FDFXFA_PageLabel{min-width:20px;display:inline-block;}
+#FDFXFA_Processing{width:100%; height:100%; z-index:10000; position:fixed; background-color:black; opacity:0.8; color:white; top:0px;text-align: center; font-size:300px; font-family:IDRSymbols;}
+#FDFXFA_Processing span{top:50%;left:50%;margin:-50px 0 0 -50px}
+#FDFXFA_FormType,#FDFXFA_Form,#FDFXFA_PDFName,#FDFXFA_PDFID,#FDFXFA_FormSubmitURL{display:none;}
+.editable_combo {position:relative;}
+.editable_combo select {position:absolute; top:0px; left:0px; font-size: inherit; border:none; height:100%; width:100%; margin:0;background-color: transparent}
+.editable_combo input {position:absolute; top:0px; left:0px; font-size: inherit; height:calc(100% - 2px); width:calc(100% - 25px); padding:1px 4px; border:none;}
+.editable_combo select:focus, .select-editable input:focus {outline:none;}
+@font-face {font-family:'IDRSymbols'; src: url(data:application/x-font-woff;charset=utf-8;base64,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) format('woff'); font-weight:normal; font-style:normal;}
+@media print {
+#FDFXFA_Menu,#FDFXFA_Menu a,#FDFXFA_Menu label,#FDFXFA_Menu button{display:none}
+#formviewer{overflow: visible}
+div.page{box-shadow: none;}
+}
+</style>
+</meta></head>
+<body onload="idrform.init()" style="margin: 0;">
+<script src="{% static 'formapp/js/main.js' %}" type="text/javascript"></script>
+<script src="{% static 'formapp/js/EmbeddedScript.js' %}" type="text/javascript"></script>
+<div id="formviewer">
+<div></div>
+<div id="overlay"></div>
+<form>
+<div id="contentContainer">
+<div class="page" id="page1" style="width: 935px; height: 1210px; margin-top:20px;">
+<div class="page-inner" style="width: 935px; height: 1210px;">
+<div class="pageArea" id="p1" style="overflow: hidden; position: relative; width: 935px; height: 1210px; margin-top:auto; margin-left:auto; margin-right:auto; background-color: white;">
+<style class="shared-css" type="text/css">
+.t {
+	transform-origin: bottom left;
+	z-index: 2;
+	position: absolute;
+	white-space: pre;
+	overflow: visible;
+	line-height: 1.5;
+}
+.text-container {
+	white-space: pre;
+}
+@supports (-webkit-touch-callout: none) {
+	.text-container {
+		white-space: normal;
+	}
+}
+</style>
+<style type="text/css">
+
+#t1_1{left:69px;bottom:1018px;letter-spacing:0.1px;}
+#t2_1{left:95px;bottom:1018px;letter-spacing:0.05px;}
+#t3_1{left:119px;bottom:1018px;letter-spacing:-0.1px;}
+#t4_1{left:249px;bottom:1023px;letter-spacing:-0.15px;word-spacing:-0.06px;}
+#t5_1{left:477px;bottom:1017px;letter-spacing:0.1px;}
+#t6_1{left:503px;bottom:1017px;letter-spacing:0.07px;}
+#t7_1{left:551px;bottom:1017px;letter-spacing:-0.31px;}
+#t8_1{left:607px;bottom:1023px;letter-spacing:-0.15px;}
+#t9_1{left:69px;bottom:999px;letter-spacing:0.02px;word-spacing:0.12px;}
+#ta_1{left:127px;bottom:999px;letter-spacing:0.06px;word-spacing:-0.33px;}
+#tb_1{left:181px;bottom:999px;letter-spacing:0.07px;}
+#tc_1{left:212px;bottom:999px;letter-spacing:0.06px;word-spacing:-0.33px;}
+#td_1{left:262px;bottom:999px;letter-spacing:-0.08px;}
+#te_1{left:69px;bottom:981px;letter-spacing:-0.4px;word-spacing:1.6px;}
+#tf_1{left:478px;bottom:982px;letter-spacing:-0.07px;word-spacing:0.32px;}
+#tg_1{left:604px;bottom:985px;letter-spacing:-0.18px;word-spacing:0.09px;}
+#th_1{left:69px;bottom:963px;letter-spacing:-0.4px;word-spacing:0.34px;}
+#ti_1{left:478px;bottom:964px;letter-spacing:0.08px;word-spacing:0.13px;}
+#tj_1{left:618px;bottom:959px;letter-spacing:0.38px;word-spacing:0.44px;}
+#tk_1{left:687px;bottom:959px;}
+#tl_1{left:69px;bottom:946px;letter-spacing:0.08px;word-spacing:-0.25px;}
+#tm_1{left:141px;bottom:946px;letter-spacing:0.03px;}
+#tn_1{left:173px;bottom:946px;letter-spacing:-0.01px;}
+#to_1{left:185px;bottom:946px;letter-spacing:-0.47px;}
+#tp_1{left:478px;bottom:946px;letter-spacing:-0.01px;word-spacing:0.37px;}
+#tq_1{left:69px;bottom:910px;letter-spacing:-0.26px;}
+#tr_1{left:92px;bottom:910px;letter-spacing:0.05px;}
+#ts_1{left:129px;bottom:910px;letter-spacing:0.01px;}
+#tt_1{left:276px;bottom:910px;letter-spacing:-0.01px;}
+#tu_1{left:380px;bottom:910px;letter-spacing:-0.05px;}
+#tv_1{left:391px;bottom:910px;letter-spacing:-0.12px;}
+#tw_1{left:483px;bottom:910px;letter-spacing:0.17px;}
+#tx_1{left:498px;bottom:910px;letter-spacing:-0.1px;}
+#ty_1{left:586px;bottom:910px;letter-spacing:-0.12px;}
+#tz_1{left:690px;bottom:910px;letter-spacing:-0.11px;}
+#t10_1{left:72px;bottom:892px;letter-spacing:0.06px;}
+#t11_1{left:130px;bottom:892px;letter-spacing:0.05px;word-spacing:-0.14px;}
+#t12_1{left:71px;bottom:882px;letter-spacing:0.08px;}
+#t13_1{left:105px;bottom:882px;letter-spacing:0.04px;word-spacing:-0.01px;}
+#t14_1{left:164px;bottom:882px;letter-spacing:0.04px;word-spacing:0.04px;}
+#t15_1{left:532px;bottom:882px;letter-spacing:0.07px;word-spacing:-0.14px;}
+#t16_1{left:585px;bottom:882px;letter-spacing:0.04px;word-spacing:0.05px;}
+#t17_1{left:688px;bottom:882px;letter-spacing:0.08px;word-spacing:-0.15px;}
+#t18_1{left:739px;bottom:882px;letter-spacing:0.07px;}
+#t19_1{left:70px;bottom:871px;}
+#t1a_1{left:77px;bottom:871px;letter-spacing:0.1px;}
+#t1b_1{left:97px;bottom:871px;letter-spacing:-0.04px;}
+#t1c_1{left:111px;bottom:871px;letter-spacing:0.06px;}
+#t1d_1{left:164px;bottom:871px;letter-spacing:0.01px;}
+#t1e_1{left:173px;bottom:871px;letter-spacing:0.1px;word-spacing:-0.58px;}
+#t1f_1{left:208px;bottom:871px;letter-spacing:0.03px;}
+#t1g_1{left:218px;bottom:871px;}
+#t1h_1{left:226px;bottom:871px;letter-spacing:0.1px;}
+#t1i_1{left:246px;bottom:871px;letter-spacing:0.01px;}
+#t1j_1{left:265px;bottom:871px;letter-spacing:0.02px;word-spacing:-0.39px;}
+#t1k_1{left:293px;bottom:871px;letter-spacing:0.12px;word-spacing:-0.29px;}
+#t1l_1{left:316px;bottom:871px;letter-spacing:0.05px;}
+#t1m_1{left:336px;bottom:871px;letter-spacing:0.23px;}
+#t1n_1{left:353px;bottom:871px;}
+#t1o_1{left:360px;bottom:871px;letter-spacing:0.04px;word-spacing:0.2px;}
+#t1p_1{left:418px;bottom:871px;}
+#t1q_1{left:439px;bottom:871px;letter-spacing:0.03px;}
+#t1r_1{left:468px;bottom:871px;letter-spacing:0.21px;}
+#t1s_1{left:477px;bottom:871px;letter-spacing:0.1px;}
+#t1t_1{left:491px;bottom:871px;letter-spacing:0.05px;}
+#t1u_1{left:510px;bottom:871px;letter-spacing:0.05px;}
+#t1v_1{left:555px;bottom:871px;letter-spacing:0.08px;}
+#t1w_1{left:588px;bottom:871px;letter-spacing:0.03px;}
+#t1x_1{left:598px;bottom:871px;}
+#t1y_1{left:606px;bottom:871px;letter-spacing:0.17px;}
+#t1z_1{left:628px;bottom:871px;letter-spacing:0.05px;word-spacing:-0.28px;}
+#t20_1{left:699px;bottom:871px;letter-spacing:0.04px;}
+#t21_1{left:725px;bottom:871px;letter-spacing:0.1px;}
+#t22_1{left:739px;bottom:871px;letter-spacing:0.07px;}
+#t23_1{left:782px;bottom:871px;letter-spacing:0.05px;}
+#t24_1{left:816px;bottom:871px;letter-spacing:0.06px;word-spacing:-0.03px;}
+#t25_1{left:843px;bottom:871px;letter-spacing:-0.1px;}
+#t26_1{left:69px;bottom:855px;letter-spacing:-0.26px;}
+#t27_1{left:92px;bottom:855px;letter-spacing:-0.02px;word-spacing:0.33px;}
+#t28_1{left:721px;bottom:855px;}
+#t29_1{left:779px;bottom:855px;letter-spacing:-0.12px;}
+#t2a_1{left:833px;bottom:855px;letter-spacing:-0.27px;}
+#t2b_1{left:69px;bottom:817px;letter-spacing:-0.26px;}
+#t2c_1{left:92px;bottom:817px;letter-spacing:0.02px;}
+#t2d_1{left:116px;bottom:817px;letter-spacing:0.03px;}
+#t2e_1{left:126px;bottom:817px;letter-spacing:0.06px;word-spacing:-0.13px;}
+#t2f_1{left:170px;bottom:817px;letter-spacing:-0.08px;}
+#t2g_1{left:559px;bottom:813px;letter-spacing:-0.06px;word-spacing:0.1px;}
+#t2h_1{left:588px;bottom:813px;letter-spacing:0.03px;}
+#t2i_1{left:598px;bottom:813px;letter-spacing:0.11px;}
+#t2j_1{left:618px;bottom:813px;letter-spacing:0.23px;}
+#t2k_1{left:628px;bottom:813px;letter-spacing:0.05px;}
+#t2l_1{left:658px;bottom:813px;letter-spacing:-0.05px;}
+#t2m_1{left:701px;bottom:811px;letter-spacing:0.38px;word-spacing:0.44px;}
+#t2n_1{left:771px;bottom:811px;letter-spacing:0.05px;}
+#t2o_1{left:69px;bottom:796px;letter-spacing:-0.26px;}
+#t2p_1{left:92px;bottom:796px;letter-spacing:-0.09px;}
+#t2q_1{left:210px;bottom:796px;letter-spacing:-0.24px;}
+#t2r_1{left:298px;bottom:796px;letter-spacing:-0.11px;}
+#t2s_1{left:411px;bottom:796px;letter-spacing:-0.1px;}
+#t2t_1{left:561px;bottom:796px;letter-spacing:-0.26px;word-spacing:0.2px;}
+#t2u_1{left:69px;bottom:777px;letter-spacing:-0.26px;}
+#t2v_1{left:92px;bottom:777px;letter-spacing:-0.09px;}
+#t2w_1{left:210px;bottom:777px;letter-spacing:-0.08px;}
+#t2x_1{left:298px;bottom:777px;letter-spacing:0.03px;}
+#t2y_1{left:350px;bottom:777px;letter-spacing:-0.12px;}
+#t2z_1{left:411px;bottom:777px;letter-spacing:0.06px;}
+#t30_1{left:447px;bottom:777px;letter-spacing:0.05px;}
+#t31_1{left:491px;bottom:777px;letter-spacing:0.03px;}
+#t32_1{left:500px;bottom:777px;letter-spacing:0.06px;}
+#t33_1{left:550px;bottom:777px;letter-spacing:0.03px;}
+#t34_1{left:560px;bottom:777px;}
+#t35_1{left:586px;bottom:777px;letter-spacing:-0.14px;}
+#t36_1{left:729px;bottom:777px;letter-spacing:-0.03px;}
+#t37_1{left:69px;bottom:757px;letter-spacing:-0.26px;}
+#t38_1{left:92px;bottom:757px;letter-spacing:-0.11px;}
+#t39_1{left:210px;bottom:757px;letter-spacing:-0.11px;}
+#t3a_1{left:411px;bottom:758px;letter-spacing:0.04px;word-spacing:0.4px;}
+#t3b_1{left:559px;bottom:758px;word-spacing:0.45px;}
+#t3c_1{left:729px;bottom:758px;}
+#t3d_1{left:210px;bottom:738px;letter-spacing:-0.13px;}
+#t3e_1{left:298px;bottom:738px;letter-spacing:-0.13px;}
+#t3f_1{left:411px;bottom:738px;letter-spacing:-0.13px;}
+#t3g_1{left:559px;bottom:738px;letter-spacing:-0.13px;}
+#t3h_1{left:69px;bottom:719px;letter-spacing:-0.26px;}
+#t3i_1{left:92px;bottom:719px;letter-spacing:0.01px;}
+#t3j_1{left:210px;bottom:719px;letter-spacing:-0.13px;}
+#t3k_1{left:298px;bottom:719px;letter-spacing:0.05px;}
+#t3l_1{left:328px;bottom:719px;letter-spacing:-0.1px;}
+#t3m_1{left:411px;bottom:719px;letter-spacing:-0.1px;word-spacing:-0.56px;}
+#t3n_1{left:559px;bottom:719px;letter-spacing:0.04px;}
+#t3o_1{left:596px;bottom:719px;letter-spacing:-0.09px;word-spacing:-0.37px;}
+#t3p_1{left:729px;bottom:719px;letter-spacing:-0.07px;}
+#t3q_1{left:69px;bottom:700px;letter-spacing:0.28px;}
+#t3r_1{left:92px;bottom:700px;letter-spacing:0.07px;word-spacing:0.76px;}
+#t3s_1{left:559px;bottom:699px;letter-spacing:0.06px;word-spacing:-0.23px;}
+#t3t_1{left:601px;bottom:699px;letter-spacing:-0.1px;}
+#t3u_1{left:69px;bottom:662px;letter-spacing:-0.21px;}
+#t3v_1{left:89px;bottom:662px;letter-spacing:-0.25px;word-spacing:-0.08px;}
+#t3w_1{left:247px;bottom:662px;letter-spacing:-0.22px;}
+#t3x_1{left:338px;bottom:662px;letter-spacing:-0.21px;}
+#t3y_1{left:365px;bottom:662px;letter-spacing:0.1px;word-spacing:-0.08px;}
+#t3z_1{left:246px;bottom:643px;letter-spacing:0.32px;}
+#t40_1{left:281px;bottom:643px;letter-spacing:0.08px;}
+#t41_1{left:395px;bottom:643px;letter-spacing:-0.02px;word-spacing:1.4px;}
+#t42_1{left:671px;bottom:643px;letter-spacing:0.01px;}
+#t43_1{left:695px;bottom:643px;letter-spacing:-0.08px;}
+#t44_1{left:69px;bottom:624px;letter-spacing:0.09px;}
+#t45_1{left:89px;bottom:624px;letter-spacing:-0.05px;word-spacing:-0.41px;}
+#t46_1{left:364px;bottom:624px;letter-spacing:-0.18px;word-spacing:0.11px;}
+#t47_1{left:548px;bottom:624px;letter-spacing:-0.33px;word-spacing:0.27px;}
+#t48_1{left:246px;bottom:605px;letter-spacing:0.06px;}
+#t49_1{left:294px;bottom:605px;letter-spacing:0.07px;}
+#t4a_1{left:320px;bottom:605px;letter-spacing:0.03px;}
+#t4b_1{left:330px;bottom:605px;letter-spacing:0.04px;word-spacing:-0.21px;}
+#t4c_1{left:362px;bottom:605px;letter-spacing:0.04px;word-spacing:-0.11px;}
+#t4d_1{left:481px;bottom:605px;letter-spacing:0.07px;word-spacing:-0.34px;}
+#t4e_1{left:507px;bottom:605px;letter-spacing:0.01px;}
+#t4f_1{left:528px;bottom:605px;letter-spacing:0.09px;}
+#t4g_1{left:554px;bottom:605px;}
+#t4h_1{left:569px;bottom:605px;letter-spacing:0.08px;}
+#t4i_1{left:615px;bottom:605px;letter-spacing:0.11px;}
+#t4j_1{left:642px;bottom:605px;letter-spacing:0.03px;}
+#t4k_1{left:658px;bottom:605px;letter-spacing:0.05px;}
+#t4l_1{left:694px;bottom:605px;letter-spacing:-0.11px;}
+#t4m_1{left:69px;bottom:587px;letter-spacing:0.31px;}
+#t4n_1{left:90px;bottom:587px;letter-spacing:0.11px;word-spacing:-0.12px;}
+#t4o_1{left:247px;bottom:586px;letter-spacing:-0.22px;}
+#t4p_1{left:338px;bottom:586px;letter-spacing:-0.25px;}
+#t4q_1{left:548px;bottom:586px;letter-spacing:-0.01px;}
+#t4r_1{left:562px;bottom:586px;letter-spacing:-0.1px;}
+#t4s_1{left:608px;bottom:586px;letter-spacing:-0.09px;}
+#t4t_1{left:741px;bottom:586px;letter-spacing:0.01px;}
+#t4u_1{left:750px;bottom:586px;letter-spacing:-0.14px;}
+#t4v_1{left:69px;bottom:567px;letter-spacing:-0.21px;}
+#t4w_1{left:89px;bottom:567px;letter-spacing:-0.26px;word-spacing:0.1px;}
+#t4x_1{left:247px;bottom:567px;letter-spacing:-0.22px;}
+#t4y_1{left:338px;bottom:567px;letter-spacing:-0.25px;}
+#t4z_1{left:69px;bottom:549px;letter-spacing:0.28px;}
+#t50_1{left:92px;bottom:549px;letter-spacing:0.02px;word-spacing:0.33px;}
+#t51_1{left:247px;bottom:549px;letter-spacing:0.01px;word-spacing:-0.14px;}
+#t52_1{left:338px;bottom:548px;letter-spacing:0.08px;}
+#t53_1{left:375px;bottom:548px;letter-spacing:-0.12px;}
+#t54_1{left:548px;bottom:548px;letter-spacing:0.05px;}
+#t55_1{left:584px;bottom:548px;letter-spacing:0.08px;word-spacing:-0.55px;}
+#t56_1{left:649px;bottom:548px;letter-spacing:-0.14px;}
+#t57_1{left:69px;bottom:530px;letter-spacing:-0.11px;}
+#t58_1{left:89px;bottom:530px;letter-spacing:-0.11px;word-spacing:-0.29px;}
+#t59_1{left:548px;bottom:530px;letter-spacing:-0.4px;word-spacing:0.61px;}
+#t5a_1{left:69px;bottom:510px;letter-spacing:-0.03px;word-spacing:2.62px;}
+#t5b_1{left:246px;bottom:510px;letter-spacing:0.02px;}
+#t5c_1{left:274px;bottom:510px;letter-spacing:0.06px;}
+#t5d_1{left:300px;bottom:510px;letter-spacing:0.04px;}
+#t5e_1{left:346px;bottom:510px;letter-spacing:0.04px;}
+#t5f_1{left:366px;bottom:510px;letter-spacing:-0.03px;word-spacing:0.17px;}
+#t5g_1{left:478px;bottom:510px;letter-spacing:-0.22px;}
+#t5h_1{left:548px;bottom:511px;letter-spacing:-0.21px;}
+#t5i_1{left:585px;bottom:511px;letter-spacing:-0.03px;word-spacing:0.46px;}
+#t5j_1{left:246px;bottom:492px;letter-spacing:-0.26px;word-spacing:0.06px;}
+#t5k_1{left:395px;bottom:492px;letter-spacing:0.08px;word-spacing:-0.38px;}
+#t5l_1{left:548px;bottom:492px;letter-spacing:-0.05px;}
+#t5m_1{left:570px;bottom:492px;}
+#t5n_1{left:585px;bottom:492px;letter-spacing:-0.05px;}
+#t5o_1{left:600px;bottom:492px;letter-spacing:0.01px;}
+#t5p_1{left:690px;bottom:492px;letter-spacing:0.06px;}
+#t5q_1{left:716px;bottom:492px;letter-spacing:0.23px;}
+#t5r_1{left:726px;bottom:492px;letter-spacing:-0.09px;}
+#t5s_1{left:793px;bottom:492px;letter-spacing:0.01px;}
+#t5t_1{left:802px;bottom:492px;letter-spacing:-0.14px;}
+#t5u_1{left:246px;bottom:473px;letter-spacing:0.03px;}
+#t5v_1{left:273px;bottom:473px;letter-spacing:0.07px;}
+#t5w_1{left:301px;bottom:473px;letter-spacing:0.09px;}
+#t5x_1{left:317px;bottom:473px;letter-spacing:0.04px;}
+#t5y_1{left:338px;bottom:473px;letter-spacing:0.04px;}
+#t5z_1{left:373px;bottom:473px;letter-spacing:-0.01px;}
+#t60_1{left:386px;bottom:473px;letter-spacing:-0.44px;}
+#t61_1{left:500px;bottom:473px;}
+#t62_1{left:509px;bottom:473px;letter-spacing:0.23px;}
+#t63_1{left:519px;bottom:473px;letter-spacing:0.02px;}
+#t64_1{left:538px;bottom:473px;letter-spacing:0.09px;}
+#t65_1{left:567px;bottom:473px;letter-spacing:0.03px;}
+#t66_1{left:583px;bottom:473px;letter-spacing:0.08px;}
+#t67_1{left:623px;bottom:473px;letter-spacing:0.03px;}
+#t68_1{left:633px;bottom:473px;letter-spacing:-0.27px;}
+#t69_1{left:69px;bottom:454px;letter-spacing:0.05px;}
+#t6a_1{left:86px;bottom:454px;letter-spacing:0.02px;word-spacing:0.22px;}
+#t6b_1{left:114px;bottom:454px;letter-spacing:0.23px;}
+#t6c_1{left:124px;bottom:454px;letter-spacing:0.01px;}
+#t6d_1{left:143px;bottom:454px;letter-spacing:0.07px;}
+#t6e_1{left:167px;bottom:454px;letter-spacing:0.01px;word-spacing:0.13px;}
+#t6f_1{left:217px;bottom:454px;letter-spacing:0.09px;}
+#t6g_1{left:250px;bottom:454px;letter-spacing:-0.09px;}
+#t6h_1{left:259px;bottom:454px;letter-spacing:0.24px;}
+#t6i_1{left:270px;bottom:454px;letter-spacing:0.02px;}
+#t6j_1{left:291px;bottom:454px;letter-spacing:0.08px;}
+#t6k_1{left:320px;bottom:454px;letter-spacing:-0.04px;}
+#t6l_1{left:330px;bottom:454px;letter-spacing:0.11px;}
+#t6m_1{left:366px;bottom:454px;letter-spacing:0.03px;}
+#t6n_1{left:376px;bottom:454px;letter-spacing:0.09px;}
+#t6o_1{left:398px;bottom:454px;letter-spacing:0.08px;word-spacing:-0.15px;}
+#t6p_1{left:452px;bottom:454px;letter-spacing:0.11px;}
+#t6q_1{left:489px;bottom:454px;letter-spacing:0.23px;}
+#t6r_1{left:499px;bottom:454px;letter-spacing:0.02px;}
+#t6s_1{left:518px;bottom:454px;letter-spacing:0.05px;}
+#t6t_1{left:542px;bottom:454px;letter-spacing:0.09px;}
+#t6u_1{left:577px;bottom:454px;letter-spacing:-0.25px;}
+#t6v_1{left:69px;bottom:435px;letter-spacing:0.19px;}
+#t6w_1{left:90px;bottom:435px;letter-spacing:-0.02px;}
+#t6x_1{left:111px;bottom:435px;letter-spacing:-0.01px;}
+#t6y_1{left:134px;bottom:435px;letter-spacing:0.04px;word-spacing:-0.41px;}
+#t6z_1{left:172px;bottom:435px;letter-spacing:0.07px;}
+#t70_1{left:200px;bottom:435px;letter-spacing:0.07px;}
+#t71_1{left:249px;bottom:435px;letter-spacing:0.04px;}
+#t72_1{left:305px;bottom:435px;letter-spacing:0.06px;word-spacing:-0.03px;}
+#t73_1{left:342px;bottom:435px;letter-spacing:0.08px;}
+#t74_1{left:360px;bottom:435px;letter-spacing:0.03px;word-spacing:0.11px;}
+#t75_1{left:414px;bottom:435px;letter-spacing:0.16px;}
+#t76_1{left:434px;bottom:435px;letter-spacing:0.06px;}
+#t77_1{left:453px;bottom:435px;letter-spacing:-0.04px;}
+#t78_1{left:463px;bottom:435px;letter-spacing:-0.07px;}
+#t79_1{left:637px;bottom:435px;letter-spacing:-0.32px;}
+#t7a_1{left:741px;bottom:435px;letter-spacing:-0.15px;}
+#t7b_1{left:69px;bottom:416px;letter-spacing:-0.09px;}
+#t7c_1{left:172px;bottom:416px;letter-spacing:-0.13px;}
+#t7d_1{left:224px;bottom:397px;letter-spacing:-0.1px;}
+#t7e_1{left:482px;bottom:397px;letter-spacing:-0.13px;}
+#t7f_1{left:689px;bottom:397px;letter-spacing:-0.31px;}
+#t7g_1{left:224px;bottom:377px;letter-spacing:-0.1px;}
+#t7h_1{left:482px;bottom:377px;letter-spacing:0.07px;}
+#t7i_1{left:510px;bottom:377px;letter-spacing:-0.28px;}
+#t7j_1{left:689px;bottom:378px;letter-spacing:-0.05px;word-spacing:0.57px;}
+#t7k_1{left:69px;bottom:358px;letter-spacing:0.04px;}
+#t7l_1{left:91px;bottom:358px;letter-spacing:-0.31px;}
+#t7m_1{left:71px;bottom:317px;letter-spacing:0.06px;word-spacing:-0.04px;}
+#t7n_1{left:562px;bottom:317px;letter-spacing:-0.27px;word-spacing:-0.04px;}
+#t7o_1{left:634px;bottom:315px;letter-spacing:0.29px;word-spacing:0.57px;}
+#t7p_1{left:703px;bottom:315px;letter-spacing:0.05px;}
+#t7q_1{left:71px;bottom:301px;letter-spacing:0.05px;}
+#t7r_1{left:120px;bottom:301px;letter-spacing:-0.03px;word-spacing:-0.23px;}
+#t7s_1{left:562px;bottom:301px;letter-spacing:-0.11px;}
+#t7t_1{left:672px;bottom:301px;letter-spacing:-0.24px;}
+#t7u_1{left:727px;bottom:301px;letter-spacing:-0.11px;}
+#t7v_1{left:788px;bottom:301px;letter-spacing:-0.1px;}
+#t7w_1{left:69px;bottom:265px;letter-spacing:0.08px;}
+#t7x_1{left:69px;bottom:253px;letter-spacing:-0.06px;}
+#t7y_1{left:131px;bottom:258px;letter-spacing:-0.27px;word-spacing:0.53px;}
+#t7z_1{left:247px;bottom:258px;letter-spacing:-0.24px;word-spacing:-0.17px;}
+#t80_1{left:319px;bottom:258px;letter-spacing:-0.09px;}
+#t81_1{left:368px;bottom:265px;letter-spacing:-0.09px;}
+#t82_1{left:368px;bottom:253px;letter-spacing:-0.27px;word-spacing:-0.19px;}
+#t83_1{left:450px;bottom:265px;letter-spacing:-0.12px;}
+#t84_1{left:450px;bottom:253px;letter-spacing:-0.3px;}
+#t85_1{left:517px;bottom:259px;letter-spacing:-0.27px;word-spacing:0.12px;}
+#t86_1{left:580px;bottom:259px;letter-spacing:-0.18px;word-spacing:-0.13px;}
+#t87_1{left:639px;bottom:259px;letter-spacing:-0.2px;word-spacing:-0.38px;}
+#t88_1{left:764px;bottom:264px;letter-spacing:-0.1px;}
+#t89_1{left:764px;bottom:254px;letter-spacing:-0.31px;}
+#t8a_1{left:823px;bottom:258px;letter-spacing:-0.08px;word-spacing:0.02px;}
+#t8b_1{left:69px;bottom:229px;letter-spacing:0.06px;}
+#t8c_1{left:105px;bottom:229px;}
+#t8d_1{left:69px;bottom:199px;letter-spacing:0.06px;}
+#t8e_1{left:104px;bottom:199px;}
+#t8f_1{left:69px;bottom:175px;letter-spacing:0.07px;}
+#t8g_1{left:110px;bottom:175px;letter-spacing:0.02px;}
+#t8h_1{left:134px;bottom:175px;letter-spacing:-0.09px;word-spacing:0.14px;}
+#t8i_1{left:69px;bottom:151px;letter-spacing:0.04px;word-spacing:0.48px;}
+#t8j_1{left:143px;bottom:149px;letter-spacing:0.34px;word-spacing:0.44px;}
+#t8k_1{left:212px;bottom:149px;letter-spacing:0.05px;}
+#t8l_1{left:69px;bottom:134px;letter-spacing:-0.11px;}
+#t8m_1{left:69px;bottom:114px;letter-spacing:0.05px;}
+#t8n_1{left:117px;bottom:114px;letter-spacing:-0.01px;word-spacing:-0.05px;}
+#t8o_1{left:66px;bottom:78px;letter-spacing:-0.06px;}
+#t8p_1{left:102px;bottom:78px;letter-spacing:-0.01px;}
+#t8q_1{left:128px;bottom:78px;letter-spacing:0.05px;}
+#t8r_1{left:156px;bottom:78px;letter-spacing:0.05px;}
+#t8s_1{left:193px;bottom:78px;letter-spacing:0.07px;}
+#t8t_1{left:232px;bottom:78px;letter-spacing:0.03px;word-spacing:-0.29px;}
+#t8u_1{left:255px;bottom:78px;letter-spacing:-0.1px;word-spacing:-0.45px;}
+#t8v_1{left:74px;bottom:61px;letter-spacing:-0.06px;}
+#t8w_1{left:101px;bottom:61px;letter-spacing:-0.05px;}
+#t8x_1{left:128px;bottom:61px;letter-spacing:-0.11px;word-spacing:-0.14px;}
+#t8y_1{left:422px;bottom:61px;letter-spacing:0.08px;}
+#t8z_1{left:452px;bottom:61px;letter-spacing:-0.16px;word-spacing:0.22px;}
+#t90_1{left:825px;bottom:60px;letter-spacing:-0.22px;}
+#t91_1{left:855px;bottom:60px;letter-spacing:-0.25px;}
+#t92_1{left:74px;bottom:44px;letter-spacing:-0.06px;}
+#t93_1{left:101px;bottom:44px;letter-spacing:0.05px;}
+#t94_1{left:113px;bottom:44px;letter-spacing:0.07px;word-spacing:-0.34px;}
+#t95_1{left:149px;bottom:44px;letter-spacing:0.23px;}
+#t96_1{left:159px;bottom:44px;letter-spacing:0.05px;word-spacing:-0.51px;}
+#t97_1{left:245px;bottom:44px;letter-spacing:0.03px;}
+#t98_1{left:261px;bottom:44px;letter-spacing:0.1px;}
+#t99_1{left:285px;bottom:44px;letter-spacing:0.03px;}
+#t9a_1{left:323px;bottom:44px;letter-spacing:0.08px;}
+#t9b_1{left:346px;bottom:44px;letter-spacing:0.05px;}
+#t9c_1{left:370px;bottom:44px;letter-spacing:0.21px;}
+#t9d_1{left:378px;bottom:44px;letter-spacing:0.03px;}
+#t9e_1{left:403px;bottom:44px;letter-spacing:-0.04px;}
+#t9f_1{left:413px;bottom:44px;}
+#t9g_1{left:428px;bottom:44px;letter-spacing:0.05px;}
+#t9h_1{left:486px;bottom:44px;letter-spacing:0.05px;word-spacing:-0.12px;}
+#t9i_1{left:521px;bottom:44px;letter-spacing:0.23px;}
+#t9j_1{left:540px;bottom:44px;letter-spacing:-0.05px;}
+#t9k_1{left:555px;bottom:44px;letter-spacing:0.08px;}
+#t9l_1{left:593px;bottom:44px;letter-spacing:-0.05px;word-spacing:0.09px;}
+#t9m_1{left:618px;bottom:44px;letter-spacing:0.12px;}
+#t9n_1{left:641px;bottom:44px;letter-spacing:0.06px;word-spacing:-0.33px;}
+#t9o_1{left:695px;bottom:44px;letter-spacing:-0.11px;}
+#t9p_1{left:74px;bottom:28px;letter-spacing:-0.06px;}
+#t9q_1{left:102px;bottom:28px;word-spacing:0.24px;}
+#t9r_1{left:138px;bottom:28px;letter-spacing:0.05px;word-spacing:-0.32px;}
+#t9s_1{left:177px;bottom:28px;letter-spacing:0.05px;}
+#t9t_1{left:215px;bottom:28px;letter-spacing:0.09px;word-spacing:-0.47px;}
+#t9u_1{left:239px;bottom:28px;letter-spacing:0.05px;word-spacing:0.19px;}
+#t9v_1{left:278px;bottom:28px;letter-spacing:0.05px;}
+#t9w_1{left:329px;bottom:28px;letter-spacing:0.04px;}
+#t9x_1{left:341px;bottom:28px;letter-spacing:-0.07px;}
+#t9y_1{left:357px;bottom:28px;letter-spacing:0.07px;}
+#t9z_1{left:389px;bottom:28px;letter-spacing:0.07px;}
+#ta0_1{left:424px;bottom:28px;letter-spacing:0.04px;}
+#ta1_1{left:453px;bottom:28px;letter-spacing:0.08px;}
+#ta2_1{left:468px;bottom:28px;letter-spacing:0.04px;}
+#ta3_1{left:499px;bottom:28px;letter-spacing:0.01px;word-spacing:-0.17px;}
+#ta4_1{left:522px;bottom:28px;}
+#ta5_1{left:539px;bottom:28px;letter-spacing:-0.11px;}
+#ta6_1{left:243px;bottom:1050px;letter-spacing:-0.07px;word-spacing:-0.05px;}
+
+.s0_1{font-size:10px;font-family:CIDFont-2BF2_104;color:#1F1F1F;}
+.s1_1{font-size:9px;font-family:CIDFont-2BF1_--;color:#000;}
+.s2_1{font-size:9px;font-family:CIDFont-2BF2_104;color:#1F1F1F;}
+.s3_1{font-size:9px;font-family:CIDFont-2BF3_109;color:#000;-webkit-text-stroke:0.1px #000;}
+.s4_1{font-size:14px;font-family:CIDFont-2BF2_104;color:#D1D1D1;}
+.s5_1{font-size:10px;font-family:CIDFont-2BF5_10j;color:#1F1F1F;}
+.s6_1{font-size:9px;font-family:CIDFont-2BF5_10j;color:#1F1F1F;}
+.s7_1{font-size:16px;font-family:CIDFont-2BF2_104;color:#FFF;}
+.t.v0_1{transform:scaleX(0.893);}
+.t.v1_1{transform:scaleX(1.179);}
+.t.v2_1{transform:scaleX(1.387);}
+.t.v3_1{transform:scaleX(0.926);}
+.t.v4_1{transform:scaleX(0.924);}
+.t.v5_1{transform:scaleX(0.868);}
+.t.v6_1{transform:scaleX(1.075);}
+.t.v7_1{transform:scaleX(1.044);}
+#form1_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 249px;	top: 214px;	width: 215px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form2_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 605px;	top: 215px;	width: 5px;	height: 5px;	text-align: left;	background: transparent;	font: normal 3px Arial, Helvetica, sans-serif;}
+#form3_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 678px;	top: 215px;	width: 5px;	height: 5px;	text-align: left;	background: transparent;	font: normal 3px Arial, Helvetica, sans-serif;}
+#form4_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 778px;	top: 215px;	width: 6px;	height: 7px;	text-align: left;	background: transparent;	font: normal 4px Arial, Helvetica, sans-serif;}
+#form5_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 249px;	top: 231px;	width: 215px;	height: 13px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form6_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 607px;	top: 234px;	width: 215px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form7_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 249px;	top: 249px;	width: 215px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form8_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 607px;	top: 249px;	width: 215px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form9_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 251px;	top: 284px;	width: 13px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form10_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 354px;	top: 284px;	width: 14px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form11_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 458px;	top: 284px;	width: 14px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form12_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 561px;	top: 284px;	width: 13px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form13_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 665px;	top: 283px;	width: 13px;	height: 13px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form14_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 695px;	top: 342px;	width: 14px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form15_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 756px;	top: 341px;	width: 14px;	height: 13px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form16_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 810px;	top: 342px;	width: 13px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form17_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 211px;	top: 379px;	width: 330px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form18_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 695px;	top: 380px;	width: 176px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form19_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 177px;	top: 399px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form20_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 267px;	top: 399px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form21_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 382px;	top: 399px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form22_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 631px;	top: 399px;	width: 215px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form23_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 177px;	top: 417px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form24_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 267px;	top: 417px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form25_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 382px;	top: 417px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form26_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 700px;	top: 417px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form27_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 177px;	top: 437px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form28_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 382px;	top: 437px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form29_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 530px;	top: 437px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form30_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 700px;	top: 437px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form31_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 177px;	top: 457px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form32_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 267px;	top: 457px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form33_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 382px;	top: 457px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form34_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 530px;	top: 457px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form35_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 177px;	top: 475px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form36_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 267px;	top: 475px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form37_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 382px;	top: 475px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form38_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 530px;	top: 475px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form39_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 700px;	top: 475px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form40_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 147px;	top: 497px;	width: 400px;	height: 13px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form41_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 634px;	top: 497px;	width: 215px;	height: 13px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form42_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 211px;	top: 533px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form43_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 306px;	top: 533px;	width: 16px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form44_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 315px;	top: 553px;	width: 78px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form45_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 484px;	top: 553px;	width: 184px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form46_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 721px;	top: 553px;	width: 153px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form47_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 209px;	top: 571px;	width: 150px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form48_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 581px;	top: 571px;	width: 293px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form49_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 211px;	top: 608px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form50_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 306px;	top: 608px;	width: 16px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form51_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 211px;	top: 628px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form52_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 306px;	top: 628px;	width: 16px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form53_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 211px;	top: 646px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form54_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 306px;	top: 646px;	width: 16px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form55_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 515px;	top: 646px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form56_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 211px;	top: 668px;	width: 298px;	height: 13px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form57_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 515px;	top: 665px;	width: 17px;	height: 16px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form58_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 448px;	top: 684px;	width: 16px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form59_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 515px;	top: 684px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form60_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 364px;	top: 704px;	width: 16px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form61_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 515px;	top: 704px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form62_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 761px;	top: 704px;	width: 30px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form63_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 399px;	top: 724px;	width: 98px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form64_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 646px;	top: 724px;	width: 223px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form65_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 607px;	top: 759px;	width: 16px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form66_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 712px;	top: 759px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form67_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 209px;	top: 781px;	width: 663px;	height: 13px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form68_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 267px;	top: 799px;	width: 197px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form69_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 509px;	top: 799px;	width: 169px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form70_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 706px;	top: 799px;	width: 169px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form71_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 243px;	top: 819px;	width: 221px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form72_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 527px;	top: 819px;	width: 150px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form73_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 739px;	top: 819px;	width: 135px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form74_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 209px;	top: 839px;	width: 663px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form75_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 144px;	top: 877px;	width: 411px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form76_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 634px;	top: 877px;	width: 112px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form77_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 183px;	top: 895px;	width: 372px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form78_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 646px;	top: 894px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form79_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 701px;	top: 894px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form80_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 762px;	top: 894px;	width: 17px;	height: 17px;	text-align: left;	background: transparent;	font: normal 12px Arial, Helvetica, sans-serif;}
+#form81_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 574px;	top: 959px;	width: 59px;	height: 29px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 22px Arial, Helvetica, sans-serif;}
+#form82_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 634px;	top: 961px;	width: 121px;	height: 26px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 19px Arial, Helvetica, sans-serif;}
+#form83_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 759px;	top: 959px;	width: 58px;	height: 29px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 22px Arial, Helvetica, sans-serif;}
+#form84_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 820px;	top: 959px;	width: 55px;	height: 29px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 22px Arial, Helvetica, sans-serif;}
+#form85_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 122px;	top: 966px;	width: 113px;	height: 13px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form86_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 243px;	top: 966px;	width: 61px;	height: 13px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form87_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 312px;	top: 966px;	width: 42px;	height: 13px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form88_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 364px;	top: 966px;	width: 73px;	height: 13px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form89_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 448px;	top: 966px;	width: 58px;	height: 13px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form90_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 515px;	top: 966px;	width: 55px;	height: 13px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form91_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 574px;	top: 990px;	width: 59px;	height: 29px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 22px Arial, Helvetica, sans-serif;}
+#form92_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 634px;	top: 990px;	width: 121px;	height: 26px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 19px Arial, Helvetica, sans-serif;}
+#form93_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 759px;	top: 990px;	width: 58px;	height: 29px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 22px Arial, Helvetica, sans-serif;}
+#form94_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 820px;	top: 990px;	width: 55px;	height: 29px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 22px Arial, Helvetica, sans-serif;}
+#form95_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 122px;	top: 996px;	width: 113px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form96_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 243px;	top: 996px;	width: 61px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form97_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 312px;	top: 996px;	width: 42px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form98_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 364px;	top: 996px;	width: 73px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form99_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 448px;	top: 996px;	width: 58px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form100_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 515px;	top: 996px;	width: 55px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form101_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 185px;	top: 1021px;	width: 689px;	height: 13px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form102_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 138px;	top: 1043px;	width: 113px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form103_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 138px;	top: 1062px;	width: 113px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form104_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 177px;	top: 1082px;	width: 113px;	height: 13px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form105_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 159px;	top: 1135px;	width: 113px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form106_1{	z-index: 2;	padding: 0px;	position: absolute;	left: 477px;	top: 1135px;	width: 113px;	height: 14px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form107_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 828px;	top: 1153px;	width: 14px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form108_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 854px;	top: 1153px;	width: 14px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form109_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 827px;	top: 1169px;	width: 13px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form110_1{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 856px;	top: 1169px;	width: 13px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form59_1 { z-index:2; }
+#form29_1 { z-index:2; }
+#form38_1 { z-index:2; }
+#form20_1 { z-index:2; }
+#form107_1 { z-index:2; }
+#form9_1 { z-index:2; }
+#form30_1 { z-index:2; }
+#form60_1 { z-index:2; }
+#form10_1 { z-index:2; }
+#form39_1 { z-index:2; }
+#form21_1 { z-index:2; }
+#form23_1 { z-index:2; }
+#form57_1 { z-index:2; }
+#form42_1 { z-index:2; }
+#form79_1 { z-index:2; }
+#form27_1 { z-index:2; }
+#form109_1 { z-index:2; }
+#form51_1 { z-index:2; }
+#form36_1 { z-index:2; }
+#form43_1 { z-index:2; }
+#form58_1 { z-index:2; }
+#form28_1 { z-index:2; }
+#form80_1 { z-index:2; }
+#form108_1 { z-index:2; }
+#form24_1 { z-index:2; }
+#form34_1 { z-index:2; }
+#form55_1 { z-index:2; }
+#form25_1 { z-index:2; }
+#form2_1 { z-index:2; }
+#form35_1 { z-index:2; }
+#form14_1 { z-index:2; }
+#form61_1 { z-index:2; }
+#form26_1 { z-index:2; }
+#form65_1 { z-index:2; }
+#form110_1 { z-index:2; }
+#form52_1 { z-index:2; }
+#form15_1 { z-index:2; }
+#form31_1 { z-index:2; }
+#form12_1 { z-index:2; }
+#form49_1 { z-index:2; }
+#form78_1 { z-index:2; }
+#form32_1 { z-index:2; }
+#form4_1 { z-index:2; }
+#form11_1 { z-index:2; }
+#form66_1 { z-index:2; }
+#form53_1 { z-index:2; }
+#form13_1 { z-index:2; }
+#form16_1 { z-index:2; }
+#form50_1 { z-index:2; }
+#form33_1 { z-index:2; }
+#form19_1 { z-index:2; }
+#form3_1 { z-index:2; }
+#form37_1 { z-index:2; }
+#form54_1 { z-index:2; }
+
+</style>
+<style id="fonts1" type="text/css">
+
+@font-face {
+	font-family: CIDFont-2BF1_--;
+	src: url("{% static 'formapp/fonts/CIDFont-2BF1_--.woff' %}") format("woff");
+}
+
+@font-face {
+	font-family: CIDFont-2BF2_104;
+	src: url("{% static 'formapp/fonts/CIDFont-2BF2_104.woff' %}") format("woff");
+}
+
+@font-face {
+	font-family: CIDFont-2BF3_109;
+	src: url("{% static 'formapp/fonts/CIDFont-2BF3_109.woff' %}") format("woff");
+}
+
+@font-face {
+	font-family: CIDFont-2BF5_10j;
+	src: url("{% static 'formapp/fonts/CIDFont-2BF5_10j.woff' %}") format("woff");
+}
+
+</style>
+<div id="pg1Overlay" style="width:100%; height:100%; position:absolute; z-index:1; background-color:rgba(0,0,0,0); -webkit-user-select: none;"></div>
+<div id="pg1" style="-webkit-user-select: none;"><object data="{% static 'formapp/1/1.svg' %}" height="1210" id="pdf1" style="width:935px; height:1210px; z-index: 0;" type="image/svg+xml" width="935"></object></div>
+<div class="text-container"><span class="t v0_1 s0_1" id="t1_1">Group </span><span class="t v0_1 s0_1" id="t2_1">Policy </span><span class="t v0_1 s0_1" id="t3_1">Number </span>
+<span class="t s1_1" id="t4_1">35007468 , 35007469 , 35007470 </span>
+<span class="t v0_1 s0_1" id="t5_1">Group </span><span class="t v0_1 s0_1" id="t6_1">Policyholder </span><span class="t v0_1 s0_1" id="t7_1">Name </span>
+<span class="t s1_1" id="t8_1">Saarathi Finance </span>
+<span class="t v0_1 s0_1" id="t9_1">If Loan account </span><span class="t v0_1 s0_1" id="ta_1">holder, please </span><span class="t v0_1 s0_1" id="tb_1">provide </span><span class="t v0_1 s0_1" id="tc_1">the following </span><span class="t v0_1 s0_1" id="td_1">details: </span>
+<span class="t s0_1" id="te_1">CUST/EMP ID/Proposal/Loan Application No. </span><span class="t s2_1" id="tf_1">Loan Type </span>
+<span class="t s3_1" id="tg_1">☐ 1 Business Loan ☐ 2. MSME Business Loan ☐ 3 SME Business Loan </span>
+<span class="t s0_1" id="th_1">Loan A/c No. </span><span class="t s2_1" id="ti_1">Date of First Loan disbursement </span>
+<span class="t v1_1 s4_1" id="tj_1">D D M M </span><span class="t v2_1 s4_1" id="tk_1">YYYY </span>
+<span class="t v0_1 s0_1" id="tl_1">Loan Amount/Sum </span><span class="t v0_1 s0_1" id="tm_1">Assured </span><span class="t v0_1 s0_1" id="tn_1">(in </span><span class="t v0_1 s0_1" id="to_1">Rs) </span><span class="t s2_1" id="tp_1">Product Name </span>
+<span class="t s0_1" id="tq_1">1) </span><span class="t v0_1 s0_1" id="tr_1">Applicant </span><span class="t v3_1 s0_1" id="ts_1">details </span><span class="t v3_1 s0_1" id="tt_1">Borrower </span><span class="t v0_1 s0_1" id="tu_1">Co-</span><span class="t s0_1" id="tv_1">borrower </span><span class="t v3_1 s0_1" id="tw_1">Key </span><span class="t s0_1" id="tx_1">person </span><span class="t s0_1" id="ty_1">Guarantor </span><span class="t s0_1" id="tz_1">Trustee </span>
+<span class="t v0_1 s0_1" id="t10_1">*Co-borrowers </span><span class="t v0_1 s0_1" id="t11_1">are individuals, whose individual income/financials are considered for the arriving at the total loan eligibility. *Key person or Trustee is that partner/director/key employee whose absence can jeopardize </span>
+<span class="t v0_1 s0_1" id="t12_1">business </span><span class="t v0_1 s0_1" id="t13_1">and repayment </span><span class="t v0_1 s0_1" id="t14_1">of loan EMIs. There can be more than one Key person in the entity. To be classified as a Key person, </span><span class="t v0_1 s0_1" id="t15_1">the individual </span><span class="t v0_1 s0_1" id="t16_1">should meet at least one of </span><span class="t v0_1 s0_1" id="t17_1">the following </span><span class="t v0_1 s0_1" id="t18_1">criteria: </span>
+<span class="t v0_1 s0_1" id="t19_1">• </span><span class="t v0_1 s0_1" id="t1a_1">They </span><span class="t v0_1 s0_1" id="t1b_1">are </span><span class="t v0_1 s0_1" id="t1c_1">Co-borrowers </span><span class="t v0_1 s0_1" id="t1d_1">in </span><span class="t v0_1 s0_1" id="t1e_1">the loan; </span><span class="t v0_1 s0_1" id="t1f_1">or </span><span class="t v0_1 s0_1" id="t1g_1">• </span><span class="t v0_1 s0_1" id="t1h_1">They </span><span class="t v0_1 s0_1" id="t1i_1">have </span><span class="t v0_1 s0_1" id="t1j_1">a stake </span><span class="t v0_1 s0_1" id="t1k_1">in the </span><span class="t v0_1 s0_1" id="t1l_1">firm; </span><span class="t v0_1 s0_1" id="t1m_1">or </span><span class="t v0_1 s0_1" id="t1n_1">• </span><span class="t v0_1 s0_1" id="t1o_1">Their financials </span><span class="t v0_1 s0_1" id="t1p_1">were </span><span class="t v0_1 s0_1" id="t1q_1">utilized </span><span class="t v0_1 s0_1" id="t1r_1">in </span><span class="t v0_1 s0_1" id="t1s_1">the </span><span class="t v0_1 s0_1" id="t1t_1">loan </span><span class="t v0_1 s0_1" id="t1u_1">assessment </span><span class="t v0_1 s0_1" id="t1v_1">process; </span><span class="t v0_1 s0_1" id="t1w_1">or </span><span class="t v0_1 s0_1" id="t1x_1">• </span><span class="t s0_1" id="t1y_1">They </span><span class="t v0_1 s0_1" id="t1z_1">hold a Key position </span><span class="t v0_1 s0_1" id="t20_1">within </span><span class="t v0_1 s0_1" id="t21_1">the </span><span class="t v0_1 s0_1" id="t22_1">firm/entity </span><span class="t v0_1 s0_1" id="t23_1">applying </span><span class="t v0_1 s0_1" id="t24_1">for the </span><span class="t v0_1 s0_1" id="t25_1">loan. </span>
+<span class="t s2_1" id="t26_1">2) </span><span class="t s2_1" id="t27_1">Share in loan (to be filled only for Co-borrower and Guarantor options) </span><span class="t s2_1" id="t28_1">&gt;=50% </span><span class="t s2_1" id="t29_1">&lt;50% </span><span class="t s2_1" id="t2a_1">Nil </span>
+<span class="t s0_1" id="t2b_1">3) </span><span class="t v0_1 s0_1" id="t2c_1">Name </span><span class="t v0_1 s0_1" id="t2d_1">of </span><span class="t v0_1 s0_1" id="t2e_1">the Insured </span><span class="t v0_1 s0_1" id="t2f_1">Member: </span>
+<span class="t v0_1 s0_1" id="t2g_1">4) Date </span><span class="t v0_1 s0_1" id="t2h_1">of </span><span class="t v0_1 s0_1" id="t2i_1">Birth </span><span class="t v0_1 s0_1" id="t2j_1">of </span><span class="t v0_1 s0_1" id="t2k_1">Insured </span><span class="t v0_1 s0_1" id="t2l_1">Member: </span><span class="t v1_1 s4_1" id="t2m_1">D D M M </span><span class="t v2_1 s4_1" id="t2n_1">YYYY </span>
+<span class="t s0_1" id="t2o_1">5) </span><span class="t s0_1" id="t2p_1">Gender </span><span class="t s0_1" id="t2q_1">Male </span><span class="t s0_1" id="t2r_1">Female </span><span class="t s0_1" id="t2s_1">Transgender </span><span class="t s0_1" id="t2t_1">6) ABHA Number: </span>
+<span class="t s0_1" id="t2u_1">7) </span><span class="t s0_1" id="t2v_1">Nationality </span><span class="t s0_1" id="t2w_1">Indian </span><span class="t v0_1 s0_1" id="t2x_1">Non-Resident </span><span class="t v0_1 s0_1" id="t2y_1">Indian </span><span class="t v0_1 s0_1" id="t2z_1">Overseas </span><span class="t v0_1 s0_1" id="t30_1">Citizenship </span><span class="t v0_1 s0_1" id="t31_1">of </span><span class="t v0_1 s0_1" id="t32_1">India/Person </span><span class="t v0_1 s0_1" id="t33_1">of </span><span class="t v0_1 s0_1" id="t34_1">Indian </span><span class="t v0_1 s0_1" id="t35_1">Origin </span><span class="t s2_1" id="t36_1">Others </span>
+<span class="t s0_1" id="t37_1">8) </span><span class="t s0_1" id="t38_1">Occupation </span><span class="t s0_1" id="t39_1">Salaried/Professional </span><span class="t s2_1" id="t3a_1">Self Employed </span><span class="t s2_1" id="t3b_1">Self Employed from Home </span><span class="t s2_1" id="t3c_1">Agriculture </span>
+<span class="t s0_1" id="t3d_1">Retired </span><span class="t s0_1" id="t3e_1">Student </span><span class="t s0_1" id="t3f_1">Housewife </span><span class="t s0_1" id="t3g_1">Others </span>
+<span class="t s2_1" id="t3h_1">9) </span><span class="t s2_1" id="t3i_1">Education </span><span class="t s0_1" id="t3j_1">Illiterate </span><span class="t v0_1 s0_1" id="t3k_1">Primary </span><span class="t s0_1" id="t3l_1">School </span><span class="t s0_1" id="t3m_1">High School/Secondary </span><span class="t v0_1 s0_1" id="t3n_1">Graduate </span><span class="t v0_1 s0_1" id="t3o_1">&amp; Postgraduate </span><span class="t s0_1" id="t3p_1">Diploma </span>
+<span class="t s2_1" id="t3q_1">10) </span><span class="t s2_1" id="t3r_1">PAN Number: </span><span class="t v0_1 s0_1" id="t3s_1">11) Annual </span><span class="t v0_1 s0_1" id="t3t_1">Income: </span>
+<span class="t s0_1" id="t3u_1">12) </span><span class="t s0_1" id="t3v_1">Premium Financed by MPH </span><span class="t s0_1" id="t3w_1">Yes </span><span class="t s2_1" id="t3x_1">No </span><span class="t s2_1" id="t3y_1">If “No' please provide the following details: </span>
+<span class="t v4_1 s2_1" id="t3z_1">Premium </span><span class="t s2_1" id="t40_1">Amount: </span><span class="t s2_1" id="t41_1">Reference/Cheque No.: </span><span class="t v0_1 s0_1" id="t42_1">Payee </span><span class="t s0_1" id="t43_1">Bank: </span>
+<span class="t s0_1" id="t44_1">13) </span><span class="t s0_1" id="t45_1">Period of Insurance </span><span class="t s0_1" id="t46_1">in month/s </span><span class="t s0_1" id="t47_1">14) ROI: </span>
+<span class="t v0_1 s0_1" id="t48_1">Moratorium </span><span class="t v0_1 s0_1" id="t49_1">period </span><span class="t v0_1 s0_1" id="t4a_1">of </span><span class="t v0_1 s0_1" id="t4b_1">for Base </span><span class="t v0_1 s0_1" id="t4c_1">&amp; Rider (In years) (Hybrid-Cover </span><span class="t v0_1 s0_1" id="t4d_1">will be </span><span class="t v0_1 s0_1" id="t4e_1">Level </span><span class="t v0_1 s0_1" id="t4f_1">during </span><span class="t v0_1 s0_1" id="t4g_1">the </span><span class="t v0_1 s0_1" id="t4h_1">moratorium </span><span class="t v0_1 s0_1" id="t4i_1">period </span><span class="t v0_1 s0_1" id="t4j_1">and </span><span class="t v0_1 s0_1" id="t4k_1">Reducing </span><span class="t v0_1 s0_1" id="t4l_1">afterwards) </span>
+<span class="t s2_1" id="t4m_1">15) </span><span class="t s2_1" id="t4n_1">Moratorium Period Applicable </span><span class="t s0_1" id="t4o_1">Yes </span><span class="t s0_1" id="t4p_1">No </span><span class="t v0_1 s0_1" id="t4q_1">16) </span><span class="t v0_1 s0_1" id="t4r_1">Moratorium </span><span class="t v0_1 s0_1" id="t4s_1">Period: </span><span class="t v0_1 s0_1" id="t4t_1">in </span><span class="t s0_1" id="t4u_1">month/s </span>
+<span class="t s0_1" id="t4v_1">17) </span><span class="t s0_1" id="t4w_1">Interest Payment option </span><span class="t s0_1" id="t4x_1">Yes </span><span class="t s0_1" id="t4y_1">No </span>
+<span class="t s2_1" id="t4z_1">18) </span><span class="t s2_1" id="t50_1">Cover Type </span><span class="t s2_1" id="t51_1">Level Cover </span><span class="t v0_1 s0_1" id="t52_1">Reducing </span><span class="t s0_1" id="t53_1">Cover </span><span class="t v0_1 s0_1" id="t54_1">Reducing </span><span class="t v0_1 s0_1" id="t55_1">with Moratorium </span><span class="t v0_1 s0_1" id="t56_1">(Hybrid) </span>
+<span class="t s0_1" id="t57_1">19) </span><span class="t s0_1" id="t58_1">Base Benefit Sum Assured </span><span class="t s0_1" id="t59_1">Optional ATPD Sum Assured </span>
+<span class="t s0_1" id="t5a_1">20) Rider Benefits </span><span class="t v0_1 s0_1" id="t5b_1">Critical </span><span class="t v0_1 s0_1" id="t5c_1">Illness </span><span class="t v0_1 s0_1" id="t5d_1">Accelerated </span><span class="t v0_1 s0_1" id="t5e_1">(CIA) </span><span class="t v0_1 s0_1" id="t5f_1">Rider Benefit </span><span class="t s0_1" id="t5g_1">Yes </span><span class="t s2_1" id="t5h_1">No </span><span class="t s2_1" id="t5i_1">If yes, please provide the following details: </span>
+<span class="t s0_1" id="t5j_1">CIA Rider Benefit Option: </span><span class="t v3_1 s0_1" id="t5k_1">Gold (20 CI's Cover) </span><span class="t v3_1 s0_1" id="t5l_1">Silver </span><span class="t v3_1 s0_1" id="t5m_1">(10 </span><span class="t v3_1 s0_1" id="t5n_1">CI's </span><span class="t v3_1 s0_1" id="t5o_1">Cover) </span><span class="t v0_1 s0_1" id="t5p_1">Period </span><span class="t v0_1 s0_1" id="t5q_1">of </span><span class="t v0_1 s0_1" id="t5r_1">insurance </span><span class="t v0_1 s0_1" id="t5s_1">in </span><span class="t s0_1" id="t5t_1">month/s </span>
+<span class="t v0_1 s0_1" id="t5u_1">Please </span><span class="t v0_1 s0_1" id="t5v_1">Specify </span><span class="t v0_1 s0_1" id="t5w_1">The </span><span class="t v0_1 s0_1" id="t5x_1">Rider </span><span class="t v0_1 s0_1" id="t5y_1">formula: </span><span class="t v0_1 s0_1" id="t5z_1">Up </span><span class="t v0_1 s0_1" id="t60_1">to </span><span class="t v0_1 s0_1" id="t61_1">% </span><span class="t v0_1 s0_1" id="t62_1">of </span><span class="t v0_1 s0_1" id="t63_1">Base </span><span class="t v0_1 s0_1" id="t64_1">Benefit </span><span class="t v0_1 s0_1" id="t65_1">and </span><span class="t v0_1 s0_1" id="t66_1">Maximum </span><span class="t v0_1 s0_1" id="t67_1">of </span><span class="t v0_1 s0_1" id="t68_1">Rs. </span>
+<span class="t v0_1 s0_1" id="t69_1">*Up </span><span class="t v0_1 s0_1" id="t6a_1">to 25% </span><span class="t v0_1 s0_1" id="t6b_1">of </span><span class="t v0_1 s0_1" id="t6c_1">base </span><span class="t v0_1 s0_1" id="t6d_1">policy </span><span class="t v0_1 s0_1" id="t6e_1">Sum Assured </span><span class="t v0_1 s0_1" id="t6f_1">[capped </span><span class="t v0_1 s0_1" id="t6g_1">at </span><span class="t v0_1 s0_1" id="t6h_1">50 </span><span class="t v0_1 s0_1" id="t6i_1">Lacs] </span><span class="t v0_1 s0_1" id="t6j_1">subject </span><span class="t v0_1 s0_1" id="t6k_1">to </span><span class="t v0_1 s0_1" id="t6l_1">Premium </span><span class="t v0_1 s0_1" id="t6m_1">of </span><span class="t v0_1 s0_1" id="t6n_1">Rider </span><span class="t v0_1 s0_1" id="t6o_1">not exceeding </span><span class="t v0_1 s0_1" id="t6p_1">Premium </span><span class="t v0_1 s0_1" id="t6q_1">of </span><span class="t v0_1 s0_1" id="t6r_1">Base </span><span class="t v0_1 s0_1" id="t6s_1">Cover </span><span class="t v0_1 s0_1" id="t6t_1">including </span><span class="t v0_1 s0_1" id="t6u_1">EMR. </span>
+<span class="t v0_1 s0_1" id="t6v_1">21) </span><span class="t v0_1 s0_1" id="t6w_1">I/We </span><span class="t v0_1 s0_1" id="t6x_1">agree </span><span class="t v0_1 s0_1" id="t6y_1">to receive </span><span class="t v0_1 s0_1" id="t6z_1">regular </span><span class="t v0_1 s0_1" id="t70_1">promotional </span><span class="t v0_1 s0_1" id="t71_1">updates/alerts </span><span class="t v0_1 s0_1" id="t72_1">from Axis </span><span class="t v0_1 s0_1" id="t73_1">Max </span><span class="t v0_1 s0_1" id="t74_1">Life Insurance </span><span class="t v0_1 s0_1" id="t75_1">from </span><span class="t v0_1 s0_1" id="t76_1">time </span><span class="t v0_1 s0_1" id="t77_1">to </span><span class="t v0_1 s0_1" id="t78_1">time. </span><span class="t s0_1" id="t79_1">Yes </span><span class="t s0_1" id="t7a_1">No </span>
+<span class="t v0_1 s0_1" id="t7b_1">Communication/Permanent </span><span class="t s0_1" id="t7c_1">Address </span>
+<span class="t s0_1" id="t7d_1">Landmark: </span><span class="t s0_1" id="t7e_1">State: </span><span class="t s0_1" id="t7f_1">PIN: </span>
+<span class="t s0_1" id="t7g_1">City: </span><span class="t v0_1 s0_1" id="t7h_1">Mobile </span><span class="t s0_1" id="t7i_1">No.: </span><span class="t s2_1" id="t7j_1">Landline No.: </span>
+<span class="t v0_1 s0_1" id="t7k_1">Email </span><span class="t s0_1" id="t7l_1">ID </span>
+<span class="t s2_1" id="t7m_1">Name of Proposer: </span><span class="t s0_1" id="t7n_1">Date of Birth: </span><span class="t v1_1 s4_1" id="t7o_1">D D M M </span><span class="t v2_1 s4_1" id="t7p_1">YYYY </span>
+<span class="t v0_1 s0_1" id="t7q_1">Relationship </span><span class="t v0_1 s0_1" id="t7r_1">with the Assured: </span><span class="t s0_1" id="t7s_1">Gender: </span><span class="t s0_1" id="t7t_1">Male </span><span class="t s0_1" id="t7u_1">Female </span><span class="t s0_1" id="t7v_1">Transgender </span>
+<span class="t v5_1 s5_1" id="t7w_1">Nominee </span>
+<span class="t s5_1" id="t7x_1">Details </span>
+<span class="t v6_1 s2_1" id="t7y_1">Nominee Name </span><span class="t s0_1" id="t7z_1">Date of Birth </span><span class="t s0_1" id="t80_1">Gender </span>
+<span class="t s0_1" id="t81_1">Relationship </span>
+<span class="t s0_1" id="t82_1">with Life Insured </span>
+<span class="t v0_1 s0_1" id="t83_1">Percentage </span>
+<span class="t s0_1" id="t84_1">Share </span>
+<span class="t v7_1 s6_1" id="t85_1">Mobile No. </span><span class="t v7_1 s6_1" id="t86_1">Email ID </span><span class="t v7_1 s6_1" id="t87_1">Present/Permanent Address </span>
+<span class="t s5_1" id="t88_1">Account </span>
+<span class="t v7_1 s6_1" id="t89_1">Number </span>
+<span class="t s0_1" id="t8a_1">IFSC Code </span>
+<span class="t v0_1 s0_1" id="t8b_1">Nominee </span><span class="t s0_1" id="t8c_1">1 </span>
+<span class="t v0_1 s0_1" id="t8d_1">Nominee </span><span class="t s0_1" id="t8e_1">2 </span>
+<span class="t v0_1 s0_1" id="t8f_1">Appointee </span><span class="t v0_1 s0_1" id="t8g_1">Name </span><span class="t v0_1 s0_1" id="t8h_1">(if applicable): </span>
+<span class="t s2_1" id="t8i_1">Date of Birth: </span><span class="t v1_1 s4_1" id="t8j_1">D D M M </span><span class="t v2_1 s4_1" id="t8k_1">YYYY </span>
+<span class="t s0_1" id="t8l_1">Gender: </span>
+<span class="t v0_1 s0_1" id="t8m_1">Relationship </span><span class="t v0_1 s0_1" id="t8n_1">with Nominee: </span>
+<span class="t s0_1" id="t8o_1">S.No. </span><span class="t v0_1 s0_1" id="t8p_1">Please </span><span class="t v0_1 s0_1" id="t8q_1">answer </span><span class="t v0_1 s0_1" id="t8r_1">following </span><span class="t v0_1 s0_1" id="t8s_1">questions </span><span class="t v0_1 s0_1" id="t8t_1">in Yes </span><span class="t v0_1 s0_1" id="t8u_1">or No </span>
+<span class="t s0_1" id="t8v_1">1) </span><span class="t v3_1 s0_1" id="t8w_1">Height </span><span class="t v3_1 s0_1" id="t8x_1">in cms: </span><span class="t v0_1 s0_1" id="t8y_1">Weight </span><span class="t v0_1 s0_1" id="t8z_1">in kgs: </span><span class="t s0_1" id="t90_1">Yes </span><span class="t s0_1" id="t91_1">No </span>
+<span class="t s0_1" id="t92_1">2) </span><span class="t v0_1 s0_1" id="t93_1">Do </span><span class="t v0_1 s0_1" id="t94_1">you have </span><span class="t v0_1 s0_1" id="t95_1">or </span><span class="t v0_1 s0_1" id="t96_1">simultaneously applied </span><span class="t v0_1 s0_1" id="t97_1">any </span><span class="t v0_1 s0_1" id="t98_1">group </span><span class="t v0_1 s0_1" id="t99_1">insurance </span><span class="t v0_1 s0_1" id="t9a_1">cover </span><span class="t v0_1 s0_1" id="t9b_1">which </span><span class="t v0_1 s0_1" id="t9c_1">is </span><span class="t v0_1 s0_1" id="t9d_1">linked </span><span class="t v0_1 s0_1" id="t9e_1">to </span><span class="t v0_1 s0_1" id="t9f_1">this </span><span class="t v0_1 s0_1" id="t9g_1">loan/mortgage </span><span class="t v0_1 s0_1" id="t9h_1">with Axis </span><span class="t v0_1 s0_1" id="t9i_1">Max </span><span class="t v0_1 s0_1" id="t9j_1">Life </span><span class="t v0_1 s0_1" id="t9k_1">Insurance </span><span class="t v0_1 s0_1" id="t9l_1">or any </span><span class="t v0_1 s0_1" id="t9m_1">other </span><span class="t v0_1 s0_1" id="t9n_1">Life insurance </span><span class="t v0_1 s0_1" id="t9o_1">company? </span>
+<span class="t s0_1" id="t9p_1">3) </span><span class="t v0_1 s0_1" id="t9q_1">Have you </span><span class="t v0_1 s0_1" id="t9r_1">ever been </span><span class="t v0_1 s0_1" id="t9s_1">convicted </span><span class="t v0_1 s0_1" id="t9t_1">or are </span><span class="t v0_1 s0_1" id="t9u_1">you under </span><span class="t v0_1 s0_1" id="t9v_1">investigation </span><span class="t v0_1 s0_1" id="t9w_1">for </span><span class="t v0_1 s0_1" id="t9x_1">any </span><span class="t v0_1 s0_1" id="t9y_1">criminal </span><span class="t v0_1 s0_1" id="t9z_1">charges? </span><span class="t v0_1 s0_1" id="ta0_1">(Please </span><span class="t v0_1 s0_1" id="ta1_1">tick </span><span class="t v0_1 s0_1" id="ta2_1">Yes/No. </span><span class="t v0_1 s0_1" id="ta3_1">If yes, </span><span class="t v0_1 s0_1" id="ta4_1">give </span><span class="t v0_1 s0_1" id="ta5_1">details) </span>
+<span class="t s7_1" id="ta6_1">Axis Max Life Group Credit Life Premier LFQ Member Enrolment Form </span></div>
+<input data-field-name="Application No" data-objref="138 0 R" id="form1_1" name="application_no" tabindex="3" type="text" value="{{ application_no }}"/>
+<input data-field-name="BusinessLoan" data-objref="139 0 R" id="form2_1" imagename="1/form/139 0 R" images="110100" name="businessloan" tabindex="1" type="checkbox" value="{{ businessloan }}"/>
+<input data-field-name="MSMELoan" data-objref="140 0 R" id="form3_1" imagename="1/form/140 0 R" images="110100" name="msmeloan" tabindex="2" type="checkbox" value="{{ msmeloan }}"/>
+<input data-field-name="SMELoan" data-objref="141 0 R" id="form4_1" imagename="1/form/141 0 R" images="110100" name="smeloan" tabindex="4" type="checkbox" value="{{ smeloan }}"/>
+<input data-field-name="Account No" data-objref="142 0 R" id="form5_1" name="account_no" tabindex="5" type="text" value="{{ account_no }}"/>
+<input data-field-name="First Disbursement Date" data-objref="143 0 R" id="form6_1" name="first_disbursement_date" required="required" tabindex="6" type="text" value="{{ first_disbursement_date }}"/>
+<input data-field-name="Loan Amount" data-objref="144 0 R" id="form7_1" name="loan_amount" tabindex="7" type="text" value="{{ loan_amount }}"/>
+<input data-field-name="Product Name" data-objref="145 0 R" id="form8_1" name="product_name" tabindex="8" type="text" value="{{ product_name }}"/>
+<input data-field-name="Applicant Type - Borrower" data-objref="146 0 R" id="form9_1" imagename="1/form/146 0 R" images="110100" name="applicant_type_borrower" tabindex="9" type="checkbox" value="{{ applicant_type_borrower }}"/>
+<input data-field-name="Applicant Type - CoBorrower" data-objref="147 0 R" id="form10_1" imagename="1/form/147 0 R" images="110100" name="applicant_type_coborrower" tabindex="10" type="checkbox" value="{{ applicant_type_coborrower }}"/>
+<input data-field-name="Applicant Type - KeyPerson" data-objref="148 0 R" id="form11_1" imagename="1/form/148 0 R" images="110100" name="applicant_type_keyperson" tabindex="11" type="checkbox" value="{{ applicant_type_keyperson }}"/>
+<input data-field-name="Applicant Type - Guarantor" data-objref="149 0 R" id="form12_1" imagename="1/form/149 0 R" images="110100" name="applicant_type_guarantor" tabindex="12" type="checkbox" value="{{ applicant_type_guarantor }}"/>
+<input data-field-name="Applicant Type - Trustee" data-objref="150 0 R" id="form13_1" imagename="1/form/150 0 R" images="110100" name="applicant_type_trustee" tabindex="13" type="checkbox" value="{{ applicant_type_trustee }}"/>
+<input data-field-name="Share - Above50" data-objref="151 0 R" id="form14_1" imagename="1/form/151 0 R" images="110100" name="share_above50" tabindex="14" type="checkbox" value="{{ share_above50 }}"/>
+<input data-field-name="Share - Below50" data-objref="152 0 R" id="form15_1" imagename="1/form/152 0 R" images="110100" name="share_below50" tabindex="15" type="checkbox" value="{{ share_below50 }}"/>
+<input data-field-name="Share - NIL" data-objref="153 0 R" id="form16_1" imagename="1/form/153 0 R" images="110100" name="share_nil" tabindex="16" type="checkbox" value="{{ share_nil }}"/>
+<input data-field-name="Applicant Name" data-objref="154 0 R" id="form17_1" name="applicant_name" tabindex="17" type="text" value="{{ applicant_name }}"/>
+<input data-field-name="DOB" data-objref="155 0 R" id="form18_1" name="dob" tabindex="18" type="text" value="{{ dob }}"/>
+<input data-field-name="Gender - Male" data-objref="156 0 R" id="form19_1" imagename="1/form/156 0 R" images="110100" name="gender_male" tabindex="19" type="checkbox" value="{{ gender_male }}"/>
+<input data-field-name="Gender - Female" data-objref="157 0 R" id="form20_1" imagename="1/form/157 0 R" images="110100" name="gender_female" tabindex="20" type="checkbox" value="{{ gender_female }}"/>
+<input data-field-name="Gender - Transgender" data-objref="158 0 R" id="form21_1" imagename="1/form/158 0 R" images="110100" name="gender_transgender" tabindex="21" type="checkbox" value="{{ gender_transgender }}"/>
+<input data-field-name="ABHA No" data-objref="159 0 R" id="form22_1" name="abha_no" tabindex="22" type="text" value="{{ abha_no }}"/>
+<input data-field-name="Nationality - Indian" data-objref="160 0 R" id="form23_1" imagename="1/form/160 0 R" images="110100" name="nationality_indian" tabindex="23" type="checkbox" value="{{ nationality_indian }}"/>
+<input data-field-name="Nationality - NRI" data-objref="161 0 R" id="form24_1" imagename="1/form/161 0 R" images="110100" name="nationality_nri" tabindex="24" type="checkbox" value="{{ nationality_nri }}"/>
+<input data-field-name="Nationality - Overseas" data-objref="162 0 R" id="form25_1" imagename="1/form/162 0 R" images="110100" name="nationality_overseas" tabindex="25" type="checkbox" value="{{ nationality_overseas }}"/>
+<input data-field-name="Nationality - Others" data-objref="163 0 R" id="form26_1" imagename="1/form/163 0 R" images="110100" name="nationality_others" tabindex="26" type="checkbox" value="{{ nationality_others }}"/>
+<input data-field-name="Occupation - Salaried" data-objref="164 0 R" id="form27_1" imagename="1/form/164 0 R" images="110100" name="occupation_salaried" tabindex="27" type="checkbox" value="{{ occupation_salaried }}"/>
+<input data-field-name="Occupation - Self" data-objref="165 0 R" id="form28_1" imagename="1/form/165 0 R" images="110100" name="occupation_self" tabindex="28" type="checkbox" value="{{ occupation_self }}"/>
+<input data-field-name="Occupation - Self_home" data-objref="166 0 R" id="form29_1" imagename="1/form/166 0 R" images="110100" name="occupation_self_home" tabindex="29" type="checkbox" value="{{ occupation_self_home }}"/>
+<input data-field-name="Occupation - Agri" data-objref="167 0 R" id="form30_1" imagename="1/form/167 0 R" images="110100" name="occupation_agri" tabindex="30" type="checkbox" value="{{ occupation_agri }}"/>
+<input data-field-name="Occupation - Retired" data-objref="168 0 R" id="form31_1" imagename="1/form/168 0 R" images="110100" name="occupation_retired" tabindex="31" type="checkbox" value="{{ occupation_retired }}"/>
+<input data-field-name="Occupation - Student" data-objref="169 0 R" id="form32_1" imagename="1/form/169 0 R" images="110100" name="occupation_student" tabindex="32" type="checkbox" value="{{ occupation_student }}"/>
+<input data-field-name="Occupation - Houswife" data-objref="170 0 R" id="form33_1" imagename="1/form/170 0 R" images="110100" name="occupation_houswife" tabindex="33" type="checkbox" value="{{ occupation_houswife }}"/>
+<input data-field-name="Occupation - Others" data-objref="171 0 R" id="form34_1" imagename="1/form/171 0 R" images="110100" name="occupation_others" tabindex="34" type="checkbox" value="{{ occupation_others }}"/>
+<input data-field-name="Education - Illiterate" data-objref="172 0 R" id="form35_1" imagename="1/form/172 0 R" images="110100" name="education_illiterate" tabindex="35" type="checkbox" value="{{ education_illiterate }}"/>
+<input data-field-name="Education - Primary" data-objref="173 0 R" id="form36_1" imagename="1/form/173 0 R" images="110100" name="education_primary" tabindex="36" type="checkbox" value="{{ education_primary }}"/>
+<input data-field-name="Education - Secondary" data-objref="174 0 R" id="form37_1" imagename="1/form/174 0 R" images="110100" name="education_secondary" tabindex="37" type="checkbox" value="{{ education_secondary }}"/>
+<input data-field-name="Education - Graduate" data-objref="175 0 R" id="form38_1" imagename="1/form/175 0 R" images="110100" name="education_graduate" tabindex="38" type="checkbox" value="{{ education_graduate }}"/>
+<input data-field-name="Education - Diploma" data-objref="176 0 R" id="form39_1" imagename="1/form/176 0 R" images="110100" name="education_diploma" tabindex="39" type="checkbox" value="{{ education_diploma }}"/>
+<input data-field-name="PAN" data-objref="177 0 R" id="form40_1" name="pan" tabindex="40" type="text" value="{{ pan }}"/>
+<input data-field-name="Annual Income" data-objref="178 0 R" id="form41_1" name="annual_income" tabindex="41" type="text" value="{{ annual_income }}"/>
+<input data-field-name="MPHFinanced - Yes" data-objref="179 0 R" id="form42_1" imagename="1/form/179 0 R" images="110100" name="mphfinanced_yes" tabindex="42" type="checkbox" value="{{ mphfinanced_yes }}"/>
+<input data-field-name="MPHFinanced - No" data-objref="180 0 R" id="form43_1" imagename="1/form/180 0 R" images="110100" name="mphfinanced_no" tabindex="43" type="checkbox" value="{{ mphfinanced_no }}"/>
+<input data-field-name="Premium Amount" data-objref="181 0 R" id="form44_1" name="premium_amount" tabindex="44" type="text" value="{{ premium_amount }}"/>
+<input data-field-name="Cheque No" data-objref="182 0 R" id="form45_1" name="cheque_no" tabindex="45" type="text" value="{{ cheque_no }}"/>
+<input data-field-name="Payee Bank" data-objref="183 0 R" id="form46_1" name="payee_bank" tabindex="46" type="text" value="{{ payee_bank }}"/>
+<input data-field-name="Period" data-objref="184 0 R" id="form47_1" name="period" tabindex="47" type="text" value="{{ period }}"/>
+<input data-field-name="ROI" data-objref="185 0 R" id="form48_1" name="roi" tabindex="48" type="text" value="{{ roi }}"/>
+<input data-field-name="MoratoriumPeriod - Yes" data-objref="186 0 R" id="form49_1" imagename="1/form/186 0 R" images="110100" name="moratoriumperiod_yes" tabindex="49" type="checkbox" value="{{ moratoriumperiod_yes }}"/>
+<input data-field-name="MoratoriumPeriod - No" data-objref="187 0 R" id="form50_1" imagename="1/form/187 0 R" images="110100" name="moratoriumperiod_no" tabindex="50" type="checkbox" value="{{ moratoriumperiod_no }}"/>
+<input data-field-name="InterestPayment - Yes" data-objref="188 0 R" id="form51_1" imagename="1/form/188 0 R" images="110100" name="interestpayment_yes" tabindex="51" type="checkbox" value="{{ interestpayment_yes }}"/>
+<input data-field-name="InterestPayment - No" data-objref="189 0 R" id="form52_1" imagename="1/form/189 0 R" images="110100" name="interestpayment_no" tabindex="52" type="checkbox" value="{{ interestpayment_no }}"/>
+<input data-field-name="CoverType - Level" data-objref="190 0 R" id="form53_1" imagename="1/form/190 0 R" images="110100" name="covertype_level" tabindex="53" type="checkbox" value="{{ covertype_level }}"/>
+<input data-field-name="CoverType - Reducing" data-objref="191 0 R" id="form54_1" imagename="1/form/191 0 R" images="110100" name="covertype_reducing" tabindex="54" type="checkbox" value="{{ covertype_reducing }}"/>
+<input data-field-name="CoverType - Hybrid" data-objref="192 0 R" id="form55_1" imagename="1/form/192 0 R" images="110100" name="covertype_hybrid" tabindex="55" type="checkbox" value="{{ covertype_hybrid }}"/>
+<input data-field-name="Benefit Assured" data-objref="193 0 R" id="form56_1" name="benefit_assured" tabindex="56" type="text" value="{{ benefit_assured }}"/>
+<input data-field-name="ATPD Assured - Yes" data-objref="194 0 R" id="form57_1" imagename="1/form/194 0 R" images="110100" name="atpd_assured_yes" tabindex="57" type="checkbox" value="{{ atpd_assured_yes }}"/>
+<input data-field-name="CIA - Yes" data-objref="195 0 R" id="form58_1" imagename="1/form/195 0 R" images="110100" name="cia_yes" tabindex="58" type="checkbox" value="{{ cia_yes }}"/>
+<input data-field-name="CIA - No" data-objref="196 0 R" id="form59_1" imagename="1/form/196 0 R" images="110100" name="cia_no" tabindex="59" type="checkbox" value="{{ cia_no }}"/>
+<input data-field-name="CI_Option - Gold" data-objref="197 0 R" id="form60_1" imagename="1/form/197 0 R" images="110100" name="ci_option_gold" tabindex="60" type="checkbox" value="{{ ci_option_gold }}"/>
+<input data-field-name="CI_Option - Silver" data-objref="198 0 R" id="form61_1" imagename="1/form/198 0 R" images="110100" name="ci_option_silver" tabindex="61" type="checkbox" value="{{ ci_option_silver }}"/>
+<input data-field-name="CI Period" data-objref="199 0 R" id="form62_1" name="ci_period" tabindex="62" type="text" value="{{ ci_period }}"/>
+<input data-field-name="Benefit Formula" data-objref="200 0 R" id="form63_1" name="benefit_formula" tabindex="63" type="text" value="{{ benefit_formula }}"/>
+<input data-field-name="Max Benefit Amount" data-objref="201 0 R" id="form64_1" name="max_benefit_amount" tabindex="64" type="text" value="{{ max_benefit_amount }}"/>
+<input data-field-name="Promotion - Yes" data-objref="202 0 R" id="form65_1" imagename="1/form/202 0 R" images="110100" name="promotion_yes" tabindex="65" type="checkbox" value="{{ promotion_yes }}"/>
+<input data-field-name="Promotion - No" data-objref="203 0 R" id="form66_1" imagename="1/form/203 0 R" images="110100" name="promotion_no" tabindex="66" type="checkbox" value="{{ promotion_no }}"/>
+<input data-field-name="Address" data-objref="204 0 R" id="form67_1" name="address" tabindex="67" type="text" value="{{ address }}"/>
+<input data-field-name="Landmark" data-objref="205 0 R" id="form68_1" name="landmark" tabindex="68" type="text" value="{{ landmark }}"/>
+<input data-field-name="State" data-objref="206 0 R" id="form69_1" name="state" tabindex="69" type="text" value="{{ state }}"/>
+<input data-field-name="Pincode" data-objref="207 0 R" id="form70_1" name="pincode" tabindex="70" type="text" value="{{ pincode }}"/>
+<input data-field-name="City" data-objref="208 0 R" id="form71_1" name="city" tabindex="71" type="text" value="{{ city }}"/>
+<input data-field-name="Mobile No" data-objref="209 0 R" id="form72_1" name="mobile_no" tabindex="72" type="text" value="{{ mobile_no }}"/>
+<input data-field-name="Landline No" data-objref="210 0 R" id="form73_1" name="landline_no" tabindex="73" type="text" value="{{ landline_no }}"/>
+<input data-field-name="Email" data-objref="211 0 R" id="form74_1" name="email" tabindex="74" type="text" value="{{ email }}"/>
+<input data-field-name="Proposer Name" data-objref="212 0 R" id="form75_1" name="proposer_name" tabindex="75" type="text" value="{{ proposer_name }}"/>
+<input data-field-name="Proposer DOB" data-objref="213 0 R" id="form76_1" name="proposer_dob" tabindex="76" type="text" value="{{ proposer_dob }}"/>
+<input data-field-name="Proposer Relationship" data-objref="214 0 R" id="form77_1" name="proposer_relationship" tabindex="77" type="text" value="{{ proposer_relationship }}"/>
+<input data-field-name="P_Gender - Male" data-objref="215 0 R" id="form78_1" imagename="1/form/215 0 R" images="110100" name="p_gender_male" tabindex="78" type="checkbox" value="{{ p_gender_male }}"/>
+<input data-field-name="P_Gender - Female" data-objref="216 0 R" id="form79_1" imagename="1/form/216 0 R" images="110100" name="p_gender_female" tabindex="79" type="checkbox" value="{{ p_gender_female }}"/>
+<input data-field-name="P_Gender - Transgender" data-objref="217 0 R" id="form80_1" imagename="1/form/217 0 R" images="110100" name="p_gender_transgender" tabindex="80" type="checkbox" value="{{ p_gender_transgender }}"/>
+<input data-field-name="Nominee1_Email" data-objref="218 0 R" id="form81_1" name="nominee1_email" tabindex="87" type="text" value="{{ nominee1_email }}"/>
+<input data-field-name="Nominee1_Address" data-objref="219 0 R" id="form82_1" name="nominee1_address" tabindex="88" type="text" value="{{ nominee1_address }}"/>
+<input data-field-name="Nominee1_AccNo" data-objref="220 0 R" id="form83_1" name="nominee1_accno" tabindex="89" type="text" value="{{ nominee1_accno }}"/>
+<input data-field-name="Nominee1_IFSC" data-objref="221 0 R" id="form84_1" name="nominee1_ifsc" tabindex="90" type="text" value="{{ nominee1_ifsc }}"/>
+<input data-field-name="Nominee1_Name" data-objref="222 0 R" id="form85_1" name="nominee1_name" tabindex="81" type="text" value="{{ nominee1_name }}"/>
+<input data-field-name="Nominee1_DOB" data-objref="223 0 R" id="form86_1" name="nominee1_dob" tabindex="82" type="text" value="{{ nominee1_dob }}"/>
+<input data-field-name="Nominee1_Gender" data-objref="224 0 R" id="form87_1" name="nominee1_gender" tabindex="83" type="text" value="{{ nominee1_gender }}"/>
+<input data-field-name="Nominee1_Relation" data-objref="225 0 R" id="form88_1" name="nominee1_relation" tabindex="84" type="text" value="{{ nominee1_relation }}"/>
+<input data-field-name="Nominee1_Share" data-objref="226 0 R" id="form89_1" name="nominee1_share" tabindex="85" type="text" value="{{ nominee1_share }}"/>
+<input data-field-name="Nominee1_Mobile" data-objref="227 0 R" id="form90_1" name="nominee1_mobile" tabindex="86" type="text" value="{{ nominee1_mobile }}"/>
+<input data-field-name="Nominee2_Email" data-objref="228 0 R" id="form91_1" name="nominee2_email" tabindex="97" type="text" value="{{ nominee2_email }}"/>
+<input data-field-name="Nominee2_Address" data-objref="229 0 R" id="form92_1" name="nominee2_address" tabindex="98" type="text" value="{{ nominee2_address }}"/>
+<input data-field-name="Nominee2_AccNo" data-objref="230 0 R" id="form93_1" name="nominee2_accno" tabindex="99" type="text" value="{{ nominee2_accno }}"/>
+<input data-field-name="Nominee2_IFSC" data-objref="231 0 R" id="form94_1" name="nominee2_ifsc" tabindex="100" type="text" value="{{ nominee2_ifsc }}"/>
+<input data-field-name="Nominee2_Name" data-objref="232 0 R" id="form95_1" name="nominee2_name" tabindex="91" type="text" value="{{ nominee2_name }}"/>
+<input data-field-name="Nominee2_DOB" data-objref="233 0 R" id="form96_1" name="nominee2_dob" tabindex="92" type="text" value="{{ nominee2_dob }}"/>
+<input data-field-name="Nominee2_Gender" data-objref="234 0 R" id="form97_1" name="nominee2_gender" tabindex="93" type="text" value="{{ nominee2_gender }}"/>
+<input data-field-name="Nominee2_Relation" data-objref="235 0 R" id="form98_1" name="nominee2_relation" tabindex="94" type="text" value="{{ nominee2_relation }}"/>
+<input data-field-name="Nominee2_Share" data-objref="236 0 R" id="form99_1" name="nominee2_share" tabindex="95" type="text" value="{{ nominee2_share }}"/>
+<input data-field-name="Nominee2_Mobile" data-objref="237 0 R" id="form100_1" name="nominee2_mobile" tabindex="96" type="text" value="{{ nominee2_mobile }}"/>
+<input data-field-name="Appointee_Name" data-objref="238 0 R" id="form101_1" name="appointee_name" tabindex="101" type="text" value="{{ appointee_name }}"/>
+<input data-field-name="Appointee_DOB" data-objref="239 0 R" id="form102_1" name="appointee_dob" tabindex="102" type="text" value="{{ appointee_dob }}"/>
+<input data-field-name="Appointee_Gender" data-objref="240 0 R" id="form103_1" name="appointee_gender" tabindex="103" type="text" value="{{ appointee_gender }}"/>
+<input data-field-name="Appointee_Relation" data-objref="241 0 R" id="form104_1" name="appointee_relation" tabindex="104" type="text" value="{{ appointee_relation }}"/>
+<input data-field-name="Height_cm" data-objref="242 0 R" id="form105_1" name="height_cm" tabindex="105" type="text" value="{{ height_cm }}"/>
+<input data-field-name="Weight_cm" data-objref="243 0 R" id="form106_1" name="weight_cm" tabindex="106" type="text" value="{{ weight_cm }}"/>
+<input data-field-name="OtherInsurance - Yes" data-objref="244 0 R" id="form107_1" imagename="1/form/244 0 R" images="110100" name="otherinsurance_yes" tabindex="107" type="checkbox" value="{{ otherinsurance_yes }}"/>
+<input data-field-name="OtherInsurance - No" data-objref="245 0 R" id="form108_1" imagename="1/form/245 0 R" images="110100" name="otherinsurance_no" tabindex="108" type="checkbox" value="{{ otherinsurance_no }}"/>
+<input data-field-name="CriminalRecord - Yes" data-objref="246 0 R" id="form109_1" imagename="1/form/246 0 R" images="110100" name="criminalrecord_yes" tabindex="109" type="checkbox" value="{{ criminalrecord_yes }}"/>
+<input data-field-name="CriminalRecord - No" data-objref="247 0 R" id="form110_1" imagename="1/form/247 0 R" images="110100" name="criminalrecord_no" tabindex="110" type="checkbox" value="{{ criminalrecord_no }}"/>
+</div>
+</div>
+</div>
+<div class="page" id="page2" style="width: 935px; height: 1210px; margin-top:20px;">
+<div class="page-inner" style="width: 935px; height: 1210px;">
+<div class="pageArea" id="p2" style="overflow: hidden; position: relative; width: 935px; height: 1210px; margin-top:auto; margin-left:auto; margin-right:auto; background-color: white;">
+<script>
+//global variables that can be used by ALL the functions on this page.
+let is64;
+let inputs;     // A list of all the inputs on the page
+let tabOrder;   // A list of all the inputs with tab order, ordered by tab index
+const states = ['On.png', 'Off.png', 'DownOn.png', 'DownOff.png', 'RollOn.png', 'RollOff.png'];
+const states64 = ['imageOn', 'imageOff', 'imageDownOn', 'imageDownOff', 'imageRollOn', 'imageRollOff'];
+const staticBase = "{% static 'formapp/' %}";
+
+function setImage(input, state) {
+    if (inputs[input].getAttribute('images').charAt(state) === '1') {
+        document.getElementById(inputs[input].getAttribute('id') + "_img").src = getSrc(input, state);
+    }
+}
+
+function getSrc(input, state) {
+    let src;
+    if (is64) {
+        src = inputs[input].getAttribute(states64[state]);
+    } else {
+        // Get image name like '139 0 R'
+        let rawName = inputs[input].getAttribute('imageName')
+        
+        // Map state to suffix
+        const stateSuffixes = ['On.png' , 'Off.png',  'DownOff.png']; // add more if needed
+        let fileName = rawName + stateSuffixes[state];
+
+        // Replace spaces for safe URLs
+        fileName = fileName.replace(/ /g, '%20'); // or '_', depending on how Django serves them
+
+        src = staticBase + fileName;
+    }
+    return src;
+}
+
+
+/**
+ * Replace checkboxes and radiobuttons with their APImages
+ * @param isBase64 Whether the APImages are encoded in base64
+ */
+function replaceChecks(isBase64) {
+
+    is64 = isBase64;
+    // Get all the input fields on the page
+    inputs = [...document.getElementsByTagName('input')];
+    // Create a sorted list of inputs for tab ordering
+    tabOrder = [...document.querySelectorAll("[tabindex]")].filter(input => input.tabIndex !== -1)
+        .sort((a, b) => a.tabIndex - b.tabIndex);
+
+    //cycle through the input fields
+    for (let i=0; i<inputs.length; i++) {
+        if (!inputs[i].hasAttribute('images')) continue;
+
+        //check if the input is a checkbox or radio button
+        if (inputs[i].getAttribute('class') !== 'idr-hidden' && inputs[i].getAttribute('data-image-added') !== 'true'
+            && (inputs[i].getAttribute('type') === 'checkbox' || inputs[i].getAttribute('type') === 'radio')) {
+
+            //create a new image
+            let img = document.createElement('img');
+
+            //check if the checkbox is checked
+            if (inputs[i].checked) {
+                if (inputs[i].getAttribute('images').charAt(0) === '1')
+                    img.src = getSrc(i, 0);
+            } else {
+                if (inputs[i].getAttribute('images').charAt(1) === '1')
+                    img.src = getSrc(i, 1);
+            }
+
+            //set image ID
+            img.id = inputs[i].getAttribute('id') + "_img";
+            // Copy Tab index
+            img.tabIndex = inputs[i].tabIndex;
+
+            //set action associations
+            let imageIndex = i;
+            img.addEventListener("click", () => checkClick(imageIndex));
+            img.addEventListener("mousedown", () => checkDown(imageIndex));
+            img.addEventListener("mouseover", () => checkOver(imageIndex));
+            img.addEventListener("mouseup", () => checkRelease(imageIndex));
+            img.addEventListener("mouseout", () => checkRelease(imageIndex));
+            img.addEventListener("focus", () => checkFocus(imageIndex))
+            img.addEventListener("blur", () => checkBlur(imageIndex))
+
+            img.style.position = "absolute";
+            let style = window.getComputedStyle(inputs[i]);
+            img.style.top = style.top;
+            img.style.left = style.left;
+            img.style.width = style.width;
+            img.style.height = style.height;
+            img.style.zIndex = style.zIndex;
+
+            //place image in front of the checkbox
+            inputs[i].parentNode.insertBefore(img, inputs[i]);
+            inputs[i].setAttribute('data-image-added','true');
+            inputs[i].setAttribute('data-image-index', i.toString());
+
+            //hide the checkbox
+            inputs[i].style.display='none';
+
+            // Specific handling for checkbox
+            if (inputs[i].type === 'checkbox') {
+                img.addEventListener("keydown", event => {
+                    // Need to capture keydown or it will scroll the page
+                    if (event.code === "Space") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        return false;
+                    }
+                });
+
+                img.addEventListener("keyup", event => {
+                    if (event.isComposing) return;
+                    if (event.code === "Space") {
+                        checkSpace(imageIndex);
+                    }
+                })
+            } else if (inputs[i].type === "radio") {
+
+                // Handle navigation
+                img.addEventListener("keydown", event => {
+                    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.code)) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        handleRadioArrow(event.code, i);
+                        return false;
+                    } else if (event.code === "Tab") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        handleRadioTab(event.shiftKey, i);
+                        return false;
+                    }
+                })
+            }
+        }
+    }
+}
+
+/**
+ * Handle when a radio button is navigated using the arrow keys
+ * @param code {("ArrowUp"|"ArrowDown"|"ArrowLeft"|"ArrowRight")} The code for the key used to navigate
+ * @param i {Number}The index of the radiobutton in the inputs array
+ */
+function handleRadioArrow(code, i) {
+    const options = [...document.querySelectorAll(`input[data-field-name="${inputs[i].dataset.fieldName}"]`)];
+
+
+    // Get the index of the currently selected checkbox
+    const selected = inputs[i];
+    let index = selected ? options.indexOf(selected) : 0;
+
+    if (["ArrowLeft", "ArrowUp"].includes(code)) {
+        // Get the previous index, wrapping around if necessary
+        index = index === 0 ? options.length - 1 : index - 1;
+    } else {
+        // Get the next index, wrapping around if necessary
+        index = (index + 1) % options.length;
+    }
+
+    const input = options[index];
+    const imageIndex = parseInt(input.dataset.imageIndex);
+    input.checked = true;
+    focus(input);
+    input.dispatchEvent(new Event("change"));
+
+    deselectSiblingRadio(imageIndex);
+    refreshApImage(imageIndex);
+}
+
+/**
+ * Handle when a radiobutton tries to go to the next or previous form field with tab
+ * @param back {Boolean} Whether to go to the previous element
+ * @param i {Number} The index of the radiobutton in the inputs array
+ */
+function handleRadioTab(back, i) {
+    let index = tabOrder.indexOf(inputs[i]);
+
+    // A count is used to ensure that if there is only one radio button group in the list then it will not be an
+    // infinite loop
+    let count = 0;
+    while (count++ < tabOrder.length
+            && (tabOrder[index].dataset.fieldName === inputs[i].dataset.fieldName
+            || tabOrder[index].readOnly || tabOrder[index].disabled)) {
+        if (!back) {
+            index = (index + 1) % tabOrder.length;
+        } else {
+            index = (index - 1);
+            if (index < 0) index = tabOrder.length - 1;
+        }
+    }
+
+    focus(tabOrder[index]);
+}
+
+/**
+ * Focus the element at the given index of the Inputs array
+ * <br>
+ * This ensures that the AP Image is selected if available, and the input is selected otherwise
+ * @param i {Number | Element}The index of the element in the inputs array or the input itself
+ */
+function focus(i) {
+    const input = typeof i === "number" ? inputs[i] : i;
+    let element;
+    if (input.dataset.imageAdded === "true") element = document.getElementById(input.id + "_img");
+    else element = input;
+
+    element.focus({focusVisible: true});
+}
+
+/**
+ * A utility to deselect all the siblings of the input at the given index
+ * @param i {Number} The index of the input of who's siblings are to be disabled
+ */
+function deselectSiblingRadio(i) {
+    if (inputs[i].getAttribute('name') !== null) {
+        for (let index = 0; index < inputs.length; index++) {
+            if (index !== i && inputs[index].getAttribute('name') === inputs[i].getAttribute('name')) {
+                inputs[index].checked = false;
+                setImage(index, 1);
+            }
+        }
+    }
+}
+
+/**
+ * Refresh the AP Image of the given input based on its value
+ *
+ * Intended to be used externally to update the ap image after a change
+ * @param i {Number} The index of the checkbox/radiobutton
+ */
+function refreshApImage(i)  {
+    if (!inputs[i].hasAttribute('images')) return;
+    if (inputs[i].checked) {
+        setImage(i, 0);
+    } else {
+        setImage(i, 1);
+    }
+}
+
+/**
+ * Handle clicking on a checkbox/radiobutton
+ * <br>
+ * This is the one of the mouse operations that actually changes the checkbox/radiobutton status
+ * @param i {Number} The index of the checkbox/radiobutton
+ */
+function checkClick(i) {
+    if (!inputs[i].hasAttribute('images')) return;
+
+    if (inputs[i].checked) {
+        if (inputs[i].getAttribute('type') === 'radio' && inputs[i].dataset.flagNotoggletooff === "true") {
+            inputs[i].dispatchEvent(new Event('click'));
+            return;
+        } else {
+            inputs[i].checked = false;
+            setImage(i, 1);
+        }
+    } else {
+        inputs[i].checked = true;
+
+        setImage(i, 0);
+
+        deselectSiblingRadio(i);
+    }
+
+    /*
+     * Both checkboxes and radio buttons fire the change and input events
+     * https://html.spec.whatwg.org/multipage/input.html#concept-input-apply
+     */
+    inputs[i].dispatchEvent(new Event('change'));
+    inputs[i].dispatchEvent(new Event('input'));
+
+    inputs[i].dispatchEvent(new Event('click'));
+}
+
+/**
+ * Handle when the space bar is pressed whilst a checkbox is targeted
+ * <br>
+ * This is only for checkboxes, so there's no radiobutton specific logic included
+ * <br>
+ * Changes the checkbox status and set the replacement image
+ * @param i {Number} The index of the checkbox/radiobutton
+ */
+function checkSpace(i) {
+    if (!inputs[i].hasAttribute('images')) return;
+    if (inputs[i].checked) {
+        inputs[i].checked = false;
+        setImage(i, 1);
+    } else {
+        inputs[i].checked = true;
+        setImage(i, 0);
+    }
+
+    /*
+     * Both checkboxes and radio buttons fire the change and input events
+     * https://html.spec.whatwg.org/multipage/input.html#concept-input-apply
+     */
+    inputs[i].dispatchEvent(new Event('change'));
+    inputs[i].dispatchEvent(new Event('input'));
+
+    inputs[i].dispatchEvent(new Event('keyup'));
+}
+
+/**
+ * Handle when a checkbox/radiobutton is released (mouseup/mouseout)
+ * @param i {Number} The index of the checkbox/radiobutton
+ */
+function checkRelease(i) {
+    if (!inputs[i].hasAttribute('images')) return;
+    if (inputs[i].checked) {
+        setImage(i, 0);
+    } else {
+        setImage(i, 1);
+    }
+    inputs[i].dispatchEvent(new Event('mouseup'));
+}
+
+/**
+ * Handle when a checkbox/radiobutton is pressed (mousedown)
+ * @param i {Number} The index of the checkbox/radiobutton
+ */
+function checkDown(i) {
+    if (!inputs[i].hasAttribute('images')) return;
+    if (inputs[i].checked) {
+        setImage(i, 2);
+    } else {
+        setImage(i, 3);
+    }
+    inputs[i].dispatchEvent(new Event('mousedown'));
+}
+
+/**
+ * Handle when a mouse hovers over a checkbox/radiobutton
+ * @param i {Number} The index of the checkbox/radiobutton
+ */
+function checkOver(i) {
+    if (!inputs[i].hasAttribute('images')) return;
+    if (inputs[i].checked) {
+        setImage(i, 4);
+    } else {
+        setImage(i, 5);
+    }
+    inputs[i].dispatchEvent(new Event('mouseover'));
+}
+
+/**
+ * Handle when the AP image is focused
+ * @param i {Number} The index of the checkbox/radiobutton
+ */
+function checkFocus(i) {
+    if (!inputs[i].hasAttribute('images')) return;
+
+    inputs[i].dispatchEvent(new Event('focus'));
+}
+
+/**
+ * Handle when the AP image loses focus
+ * @param i {Number} The index of the checkbox/radiobutton
+ */
+function checkBlur(i) {
+    if (!inputs[i].hasAttribute('images')) return;
+
+    inputs[i].dispatchEvent(new Event('blur'));
+}
+</script>
+<style class="shared-css" type="text/css">
+.t {
+	transform-origin: bottom left;
+	z-index: 2;
+	position: absolute;
+	white-space: pre;
+	overflow: visible;
+	line-height: 1.5;
+}
+.text-container {
+	white-space: pre;
+}
+@supports (-webkit-touch-callout: none) {
+	.text-container {
+		white-space: normal;
+	}
+}
+</style>
+<style type="text/css">
+
+#t1_2{left:67px;bottom:1173px;letter-spacing:-0.11px;}
+#t2_2{left:101px;bottom:1173px;letter-spacing:0.03px;}
+#t3_2{left:127px;bottom:1173px;letter-spacing:0.05px;}
+#t4_2{left:156px;bottom:1173px;letter-spacing:0.1px;}
+#t5_2{left:192px;bottom:1173px;letter-spacing:0.09px;}
+#t6_2{left:231px;bottom:1173px;letter-spacing:0.13px;word-spacing:-0.81px;}
+#t7_2{left:254px;bottom:1173px;letter-spacing:-0.24px;word-spacing:0.3px;}
+#t8_2{left:830px;bottom:1174px;letter-spacing:-0.44px;}
+#t9_2{left:857px;bottom:1174px;letter-spacing:-0.44px;}
+#ta_2{left:74px;bottom:1156px;letter-spacing:-0.06px;}
+#tb_2{left:101px;bottom:1156px;letter-spacing:0.05px;word-spacing:0.43px;}
+#tc_2{left:272px;bottom:1156px;letter-spacing:0.05px;word-spacing:0.38px;}
+#td_2{left:361px;bottom:1156px;letter-spacing:0.04px;word-spacing:0.44px;}
+#te_2{left:540px;bottom:1156px;letter-spacing:0.08px;word-spacing:-0.05px;}
+#tf_2{left:593px;bottom:1156px;word-spacing:0.74px;}
+#tg_2{left:639px;bottom:1156px;letter-spacing:0.08px;}
+#th_2{left:679px;bottom:1156px;letter-spacing:0.03px;word-spacing:0.25px;}
+#ti_2{left:101px;bottom:1145px;letter-spacing:-0.08px;word-spacing:-0.41px;}
+#tj_2{left:101px;bottom:1135px;letter-spacing:0.08px;}
+#tk_2{left:144px;bottom:1135px;letter-spacing:0.04px;word-spacing:0.04px;}
+#tl_2{left:436px;bottom:1135px;letter-spacing:0.04px;word-spacing:0.09px;}
+#tm_2{left:74px;bottom:1117px;letter-spacing:-0.06px;}
+#tn_2{left:74px;bottom:1104px;letter-spacing:-0.39px;}
+#to_2{left:73px;bottom:1091px;letter-spacing:-0.25px;}
+#tp_2{left:74px;bottom:1078px;letter-spacing:-0.22px;}
+#tq_2{left:74px;bottom:1065px;letter-spacing:-0.15px;}
+#tr_2{left:74px;bottom:1052px;letter-spacing:-0.17px;}
+#ts_2{left:102px;bottom:1117px;letter-spacing:0.04px;word-spacing:0.02px;}
+#tt_2{left:217px;bottom:1117px;letter-spacing:0.05px;word-spacing:-0.21px;}
+#tu_2{left:279px;bottom:1117px;letter-spacing:0.06px;}
+#tv_2{left:318px;bottom:1117px;letter-spacing:0.05px;word-spacing:-0.22px;}
+#tw_2{left:381px;bottom:1117px;letter-spacing:0.03px;word-spacing:0.14px;}
+#tx_2{left:102px;bottom:1104px;letter-spacing:-0.4px;word-spacing:0.69px;}
+#ty_2{left:102px;bottom:1091px;letter-spacing:-0.1px;word-spacing:-0.4px;}
+#tz_2{left:102px;bottom:1078px;letter-spacing:-0.4px;word-spacing:0.97px;}
+#t10_2{left:102px;bottom:1065px;letter-spacing:0.03px;}
+#t11_2{left:143px;bottom:1065px;letter-spacing:0.06px;word-spacing:-0.03px;}
+#t12_2{left:646px;bottom:1065px;letter-spacing:0.03px;}
+#t13_2{left:102px;bottom:1052px;letter-spacing:-0.24px;word-spacing:-0.18px;}
+#t14_2{left:102px;bottom:1038px;letter-spacing:0.05px;word-spacing:-0.22px;}
+#t15_2{left:319px;bottom:1038px;letter-spacing:0.04px;}
+#t16_2{left:348px;bottom:1038px;letter-spacing:0.07px;}
+#t17_2{left:383px;bottom:1038px;letter-spacing:0.09px;}
+#t18_2{left:412px;bottom:1038px;letter-spacing:0.04px;}
+#t19_2{left:447px;bottom:1038px;letter-spacing:0.05px;}
+#t1a_2{left:482px;bottom:1038px;letter-spacing:0.06px;}
+#t1b_2{left:522px;bottom:1038px;letter-spacing:-0.12px;}
+#t1c_2{left:74px;bottom:1024px;letter-spacing:-0.07px;}
+#t1d_2{left:102px;bottom:1024px;letter-spacing:0.13px;word-spacing:-0.43px;}
+#t1e_2{left:102px;bottom:1012px;letter-spacing:0.14px;word-spacing:-0.43px;}
+#t1f_2{left:74px;bottom:997px;letter-spacing:-0.06px;}
+#t1g_2{left:102px;bottom:997px;letter-spacing:0.05px;word-spacing:-0.08px;}
+#t1h_2{left:373px;bottom:997px;letter-spacing:0.06px;word-spacing:0.01px;}
+#t1i_2{left:487px;bottom:997px;letter-spacing:0.06px;word-spacing:-0.23px;}
+#t1j_2{left:537px;bottom:997px;letter-spacing:0.06px;word-spacing:0.04px;}
+#t1k_2{left:622px;bottom:997px;letter-spacing:0.04px;word-spacing:0.2px;}
+#t1l_2{left:102px;bottom:985px;letter-spacing:-0.1px;word-spacing:-0.46px;}
+#t1m_2{left:74px;bottom:969px;letter-spacing:-0.06px;}
+#t1n_2{left:102px;bottom:969px;letter-spacing:0.04px;word-spacing:-0.37px;}
+#t1o_2{left:180px;bottom:969px;letter-spacing:-0.05px;}
+#t1p_2{left:201px;bottom:969px;letter-spacing:0.04px;}
+#t1q_2{left:220px;bottom:969px;letter-spacing:0.04px;word-spacing:0.1px;}
+#t1r_2{left:272px;bottom:969px;letter-spacing:0.13px;}
+#t1s_2{left:292px;bottom:969px;letter-spacing:0.02px;word-spacing:0.11px;}
+#t1t_2{left:324px;bottom:969px;letter-spacing:0.05px;word-spacing:-0.42px;}
+#t1u_2{left:388px;bottom:969px;letter-spacing:0.04px;}
+#t1v_2{left:408px;bottom:969px;letter-spacing:0.06px;word-spacing:-0.28px;}
+#t1w_2{left:457px;bottom:969px;}
+#t1x_2{left:488px;bottom:969px;letter-spacing:0.06px;word-spacing:-0.26px;}
+#t1y_2{left:597px;bottom:969px;letter-spacing:0.07px;word-spacing:-0.54px;}
+#t1z_2{left:623px;bottom:969px;letter-spacing:0.02px;}
+#t20_2{left:642px;bottom:969px;letter-spacing:0.03px;}
+#t21_2{left:652px;bottom:969px;letter-spacing:0.03px;}
+#t22_2{left:681px;bottom:969px;letter-spacing:-0.15px;word-spacing:0.3px;}
+#t23_2{left:102px;bottom:958px;letter-spacing:0.1px;word-spacing:-0.11px;}
+#t24_2{left:74px;bottom:942px;letter-spacing:-0.06px;}
+#t25_2{left:102px;bottom:942px;letter-spacing:0.05px;}
+#t26_2{left:114px;bottom:942px;}
+#t27_2{left:130px;bottom:942px;letter-spacing:0.05px;word-spacing:-0.02px;}
+#t28_2{left:205px;bottom:942px;letter-spacing:0.03px;}
+#t29_2{left:220px;bottom:942px;letter-spacing:0.03px;}
+#t2a_2{left:257px;bottom:942px;letter-spacing:0.03px;}
+#t2b_2{left:267px;bottom:942px;letter-spacing:0.13px;}
+#t2c_2{left:283px;bottom:942px;letter-spacing:0.07px;}
+#t2d_2{left:305px;bottom:942px;letter-spacing:-0.05px;}
+#t2e_2{left:74px;bottom:924px;letter-spacing:0.05px;word-spacing:-0.32px;}
+#t2f_2{left:129px;bottom:924px;letter-spacing:0.08px;}
+#t2g_2{left:166px;bottom:924px;letter-spacing:0.08px;}
+#t2h_2{left:193px;bottom:924px;letter-spacing:0.02px;word-spacing:-0.19px;}
+#t2i_2{left:216px;bottom:924px;letter-spacing:0.07px;word-spacing:-0.54px;}
+#t2j_2{left:255px;bottom:924px;letter-spacing:0.04px;}
+#t2k_2{left:293px;bottom:924px;letter-spacing:0.05px;}
+#t2l_2{left:331px;bottom:924px;letter-spacing:-0.16px;}
+#t2m_2{left:70px;bottom:904px;letter-spacing:0.17px;}
+#t2n_2{left:123px;bottom:904px;letter-spacing:0.07px;word-spacing:0.16px;}
+#t2o_2{left:204px;bottom:904px;letter-spacing:0.05px;word-spacing:-0.03px;}
+#t2p_2{left:324px;bottom:904px;letter-spacing:0.04px;word-spacing:-0.03px;}
+#t2q_2{left:455px;bottom:904px;letter-spacing:0.04px;word-spacing:0.06px;}
+#t2r_2{left:777px;bottom:904px;letter-spacing:0.03px;word-spacing:-0.03px;}
+#t2s_2{left:69px;bottom:894px;letter-spacing:-0.41px;word-spacing:0.84px;}
+#t2t_2{left:69px;bottom:885px;letter-spacing:0.06px;word-spacing:0.12px;}
+#t2u_2{left:249px;bottom:885px;letter-spacing:0.05px;word-spacing:0.11px;}
+#t2v_2{left:429px;bottom:885px;letter-spacing:0.06px;word-spacing:-0.12px;}
+#t2w_2{left:489px;bottom:885px;letter-spacing:0.04px;word-spacing:0.17px;}
+#t2x_2{left:653px;bottom:885px;letter-spacing:0.04px;word-spacing:0.19px;}
+#t2y_2{left:69px;bottom:876px;letter-spacing:0.05px;word-spacing:0.14px;}
+#t2z_2{left:346px;bottom:876px;letter-spacing:0.04px;word-spacing:0.29px;}
+#t30_2{left:569px;bottom:876px;letter-spacing:0.03px;word-spacing:0.51px;}
+#t31_2{left:611px;bottom:876px;letter-spacing:0.05px;word-spacing:0.18px;}
+#t32_2{left:725px;bottom:876px;letter-spacing:0.03px;word-spacing:0.47px;}
+#t33_2{left:69px;bottom:866px;letter-spacing:-0.4px;word-spacing:0.68px;}
+#t34_2{left:69px;bottom:857px;letter-spacing:0.04px;word-spacing:0.79px;}
+#t35_2{left:244px;bottom:857px;letter-spacing:0.05px;word-spacing:0.78px;}
+#t36_2{left:69px;bottom:848px;letter-spacing:0.05px;word-spacing:0.56px;}
+#t37_2{left:613px;bottom:848px;letter-spacing:0.05px;word-spacing:0.55px;}
+#t38_2{left:69px;bottom:838px;letter-spacing:-0.4px;word-spacing:0.9px;}
+#t39_2{left:69px;bottom:829px;letter-spacing:0.06px;word-spacing:-0.07px;}
+#t3a_2{left:212px;bottom:829px;letter-spacing:0.03px;}
+#t3b_2{left:241px;bottom:829px;letter-spacing:0.05px;word-spacing:-0.08px;}
+#t3c_2{left:367px;bottom:829px;letter-spacing:0.06px;word-spacing:-0.03px;}
+#t3d_2{left:606px;bottom:829px;letter-spacing:0.05px;word-spacing:0.02px;}
+#t3e_2{left:755px;bottom:829px;letter-spacing:0.04px;word-spacing:-0.31px;}
+#t3f_2{left:814px;bottom:829px;letter-spacing:0.07px;word-spacing:-0.25px;}
+#t3g_2{left:69px;bottom:820px;letter-spacing:-0.27px;word-spacing:0.31px;}
+#t3h_2{left:69px;bottom:811px;letter-spacing:-0.25px;word-spacing:-0.02px;}
+#t3i_2{left:70px;bottom:794px;letter-spacing:0.05px;word-spacing:0.1px;}
+#t3j_2{left:598px;bottom:794px;letter-spacing:0.04px;word-spacing:0.09px;}
+#t3k_2{left:697px;bottom:794px;letter-spacing:0.05px;word-spacing:0.08px;}
+#t3l_2{left:69px;bottom:784px;letter-spacing:0.03px;word-spacing:-0.13px;}
+#t3m_2{left:467px;bottom:784px;letter-spacing:0.02px;word-spacing:0.02px;}
+#t3n_2{left:518px;bottom:784px;letter-spacing:0.04px;word-spacing:-0.11px;}
+#t3o_2{left:616px;bottom:784px;letter-spacing:0.02px;word-spacing:-0.08px;}
+#t3p_2{left:774px;bottom:784px;letter-spacing:0.04px;word-spacing:-0.16px;}
+#t3q_2{left:69px;bottom:774px;letter-spacing:0.05px;word-spacing:-0.66px;}
+#t3r_2{left:95px;bottom:758px;letter-spacing:0.04px;word-spacing:-0.04px;}
+#t3s_2{left:279px;bottom:758px;letter-spacing:0.04px;word-spacing:-0.06px;}
+#t3t_2{left:698px;bottom:758px;letter-spacing:0.04px;word-spacing:0.29px;}
+#t3u_2{left:95px;bottom:748px;letter-spacing:0.06px;word-spacing:0.14px;}
+#t3v_2{left:317px;bottom:748px;letter-spacing:0.08px;word-spacing:0.04px;}
+#t3w_2{left:375px;bottom:748px;letter-spacing:0.05px;word-spacing:0.18px;}
+#t3x_2{left:807px;bottom:748px;letter-spacing:0.02px;word-spacing:0.21px;}
+#t3y_2{left:95px;bottom:738px;letter-spacing:0.08px;word-spacing:-0.16px;}
+#t3z_2{left:281px;bottom:738px;letter-spacing:0.03px;word-spacing:0.07px;}
+#t40_2{left:427px;bottom:738px;letter-spacing:0.03px;}
+#t41_2{left:497px;bottom:738px;letter-spacing:0.06px;word-spacing:-0.08px;}
+#t42_2{left:625px;bottom:738px;letter-spacing:0.05px;word-spacing:0.11px;}
+#t43_2{left:744px;bottom:738px;letter-spacing:0.08px;word-spacing:0.04px;}
+#t44_2{left:798px;bottom:738px;letter-spacing:0.04px;word-spacing:-0.05px;}
+#t45_2{left:95px;bottom:728px;letter-spacing:0.06px;word-spacing:-0.38px;}
+#t46_2{left:95px;bottom:710px;letter-spacing:-0.01px;word-spacing:-0.08px;}
+#t47_2{left:248px;bottom:710px;letter-spacing:-0.01px;word-spacing:0.03px;}
+#t48_2{left:95px;bottom:691px;letter-spacing:0.21px;word-spacing:-0.14px;}
+#t49_2{left:186px;bottom:691px;letter-spacing:0.23px;}
+#t4a_2{left:231px;bottom:691px;letter-spacing:0.26px;word-spacing:-0.25px;}
+#t4b_2{left:763px;bottom:691px;letter-spacing:0.27px;word-spacing:-0.24px;}
+#t4c_2{left:95px;bottom:680px;letter-spacing:0.25px;word-spacing:-0.5px;}
+#t4d_2{left:73px;bottom:661px;letter-spacing:-0.15px;word-spacing:-0.41px;}
+#t4e_2{left:62px;bottom:634px;letter-spacing:-0.21px;}
+#t4f_2{left:118px;bottom:634px;letter-spacing:-0.4px;}
+#t4g_2{left:339px;bottom:634px;letter-spacing:-0.15px;}
+#t4h_2{left:399px;bottom:634px;letter-spacing:-0.32px;}
+#t4i_2{left:458px;bottom:634px;letter-spacing:-0.52px;}
+#t4j_2{left:496px;bottom:634px;letter-spacing:-0.47px;}
+#t4k_2{left:511px;bottom:634px;letter-spacing:-0.51px;}
+#t4l_2{left:561px;bottom:639px;letter-spacing:-0.16px;}
+#t4m_2{left:601px;bottom:634px;letter-spacing:-0.36px;}
+#t4n_2{left:645px;bottom:639px;letter-spacing:-0.16px;}
+#t4o_2{left:679px;bottom:634px;letter-spacing:-0.61px;}
+#t4p_2{left:734px;bottom:634px;letter-spacing:-0.61px;}
+#t4q_2{left:791px;bottom:634px;letter-spacing:-0.65px;}
+#t4r_2{left:837px;bottom:634px;letter-spacing:-0.33px;}
+#t4s_2{left:679px;bottom:620px;letter-spacing:-0.34px;word-spacing:-0.03px;}
+#t4t_2{left:784px;bottom:625px;letter-spacing:-0.09px;}
+#t4u_2{left:70px;bottom:607px;letter-spacing:0.04px;}
+#t4v_2{left:136px;bottom:607px;letter-spacing:0.06px;}
+#t4w_2{left:196px;bottom:607px;letter-spacing:0.09px;}
+#t4x_2{left:70px;bottom:595px;letter-spacing:0.04px;word-spacing:-0.1px;}
+#t4y_2{left:70px;bottom:581px;letter-spacing:-0.28px;}
+#t4z_2{left:70px;bottom:566px;letter-spacing:-0.17px;}
+#t50_2{left:70px;bottom:553px;letter-spacing:-0.22px;}
+#t51_2{left:69px;bottom:538px;letter-spacing:0.1px;word-spacing:-0.2px;}
+#t52_2{left:69px;bottom:524px;letter-spacing:-0.11px;word-spacing:0.1px;}
+#t53_2{left:93px;bottom:524px;letter-spacing:-0.12px;word-spacing:0.15px;}
+#t54_2{left:70px;bottom:488px;letter-spacing:0.05px;word-spacing:0.58px;}
+#t55_2{left:146px;bottom:488px;letter-spacing:0.04px;word-spacing:0.46px;}
+#t56_2{left:355px;bottom:488px;letter-spacing:0.06px;word-spacing:0.57px;}
+#t57_2{left:397px;bottom:488px;letter-spacing:0.04px;word-spacing:0.5px;}
+#t58_2{left:69px;bottom:478px;letter-spacing:-0.4px;word-spacing:0.72px;}
+#t59_2{left:816px;bottom:478px;letter-spacing:-0.42px;word-spacing:0.56px;}
+#t5a_2{left:69px;bottom:469px;letter-spacing:0.03px;}
+#t5b_2{left:94px;bottom:469px;letter-spacing:0.08px;}
+#t5c_2{left:139px;bottom:469px;letter-spacing:0.08px;}
+#t5d_2{left:157px;bottom:469px;letter-spacing:0.05px;}
+#t5e_2{left:208px;bottom:469px;letter-spacing:0.03px;}
+#t5f_2{left:225px;bottom:469px;letter-spacing:0.06px;}
+#t5g_2{left:265px;bottom:469px;letter-spacing:0.07px;}
+#t5h_2{left:297px;bottom:469px;letter-spacing:0.08px;}
+#t5i_2{left:337px;bottom:469px;letter-spacing:0.03px;}
+#t5j_2{left:374px;bottom:469px;letter-spacing:0.06px;}
+#t5k_2{left:421px;bottom:469px;letter-spacing:0.06px;word-spacing:0.07px;}
+#t5l_2{left:465px;bottom:469px;letter-spacing:0.18px;}
+#t5m_2{left:483px;bottom:469px;letter-spacing:0.09px;}
+#t5n_2{left:525px;bottom:469px;letter-spacing:0.06px;word-spacing:0.27px;}
+#t5o_2{left:553px;bottom:469px;letter-spacing:0.09px;}
+#t5p_2{left:586px;bottom:469px;letter-spacing:0.05px;}
+#t5q_2{left:634px;bottom:469px;}
+#t5r_2{left:651px;bottom:469px;letter-spacing:0.04px;word-spacing:-0.01px;}
+#t5s_2{left:689px;bottom:469px;letter-spacing:0.05px;}
+#t5t_2{left:720px;bottom:469px;letter-spacing:0.05px;word-spacing:-0.02px;}
+#t5u_2{left:799px;bottom:469px;letter-spacing:0.06px;}
+#t5v_2{left:817px;bottom:469px;letter-spacing:0.09px;word-spacing:-0.16px;}
+#t5w_2{left:69px;bottom:460px;letter-spacing:-0.25px;word-spacing:0.37px;}
+#t5x_2{left:70px;bottom:417px;letter-spacing:-0.02px;word-spacing:-0.24px;}
+#t5y_2{left:523px;bottom:417px;letter-spacing:-0.07px;word-spacing:0.41px;}
+#t5z_2{left:70px;bottom:398px;letter-spacing:0.18px;}
+#t60_2{left:98px;bottom:398px;letter-spacing:-0.06px;}
+#t61_2{left:523px;bottom:398px;letter-spacing:-0.13px;word-spacing:-0.38px;}
+#t62_2{left:70px;bottom:380px;letter-spacing:-0.26px;word-spacing:0.24px;}
+#t63_2{left:523px;bottom:380px;letter-spacing:-0.26px;}
+#t64_2{left:679px;bottom:376px;letter-spacing:0.38px;word-spacing:0.4px;}
+#t65_2{left:748px;bottom:376px;}
+#t66_2{left:62px;bottom:365px;letter-spacing:-0.16px;word-spacing:0.08px;}
+#t67_2{left:796px;bottom:365px;letter-spacing:-0.2px;}
+#t68_2{left:62px;bottom:354px;letter-spacing:-0.15px;word-spacing:0.1px;}
+#t69_2{left:845px;bottom:354px;letter-spacing:-0.16px;}
+#t6a_2{left:62px;bottom:344px;letter-spacing:-0.17px;word-spacing:0.13px;}
+#t6b_2{left:70px;bottom:311px;letter-spacing:-0.08px;word-spacing:-0.31px;}
+#t6c_2{left:70px;bottom:298px;letter-spacing:-0.07px;word-spacing:-0.13px;}
+#t6d_2{left:70px;bottom:248px;letter-spacing:-0.13px;word-spacing:-0.39px;}
+
+.s0_2{font-size:10px;font-family:CIDFont-2BF2_104;color:#1F1F1F;}
+.s1_2{font-size:9px;font-family:CIDFont-2BF2_104;color:#1F1F1F;}
+.s2_2{font-size:10px;font-family:CIDFont-2BF5_10j;color:#1F1F1F;}
+.s3_2{font-size:9px;font-family:CIDFont-2BF5_10j;color:#1F1F1F;}
+.s4_2{font-size:9px;font-family:CIDFont-2BF6_184;color:#1F1F1F;}
+.s5_2{font-size:9px;font-family:CIDFont-2BF7_189;color:#1F1F1F;}
+.s6_2{font-size:12px;font-family:CIDFont-2BF2_104;color:#FFF;}
+.s7_2{font-size:7px;font-family:CIDFont-2BF2_104;color:#FFF;}
+.s8_2{font-size:14px;font-family:CIDFont-2BF2_104;color:#D1D1D1;}
+.s9_2{font-size:9px;font-family:CIDFont-2BF2_104;color:#000;}
+.t.v0_2{transform:scaleX(0.893);}
+.t.v1_2{transform:scaleX(1.036);}
+.t.v2_2{transform:scaleX(0.926);}
+.t.v3_2{transform:scaleX(0.868);}
+.t.v4_2{transform:scaleX(0.89);}
+.t.v5_2{transform:scaleX(0.881);}
+.t.v6_2{transform:scaleX(1.044);}
+.t.v7_2{transform:scaleX(0.888);}
+.t.v8_2{transform:scaleX(0.932);}
+.t.v9_2{transform:scaleX(1.179);}
+.t.v10_2{transform:scaleX(1.387);}
+.t.v11_2{transform:scaleX(1.075);}
+#form1_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 831px;	top: 50px;	width: 14px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form2_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 856px;	top: 50px;	width: 13px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form3_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 831px;	top: 118px;	width: 14px;	height: 13px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form4_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 856px;	top: 118px;	width: 13px;	height: 13px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form5_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 831px;	top: 177px;	width: 14px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form6_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 856px;	top: 177px;	width: 13px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form7_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 831px;	top: 205px;	width: 14px;	height: 13px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form8_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 856px;	top: 205px;	width: 13px;	height: 13px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form9_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 831px;	top: 232px;	width: 14px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form10_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 856px;	top: 232px;	width: 13px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form11_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 831px;	top: 255px;	width: 14px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form12_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 856px;	top: 255px;	width: 13px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form13_2{	z-index: 2;	padding: 0px;	position: absolute;	left: 570px;	top: 437px;	width: 127px;	height: 11px;	color: rgb(0,0,0);	text-align: left;	background: transparent;	border: none;	font: normal 7px Arial, Helvetica, sans-serif;}
+#form14_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 75px;	top: 442px;	width: 14px;	height: 13px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form15_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 75px;	top: 486px;	width: 14px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form16_2{	z-index: 2;	border-style: none;	padding: 0px;	position: absolute;	left: 75px;	top: 510px;	width: 14px;	height: 14px;	text-align: left;	background: transparent;	font: normal 10px Arial, Helvetica, sans-serif;}
+#form11_2 { z-index:2; }
+#form10_2 { z-index:2; }
+#form2_2 { z-index:2; }
+#form1_2 { z-index:2; }
+#form9_2 { z-index:2; }
+#form14_2 { z-index:2; }
+#form8_2 { z-index:2; }
+#form15_2 { z-index:2; }
+#form6_2 { z-index:2; }
+#form7_2 { z-index:2; }
+#form5_2 { z-index:2; }
+#form4_2 { z-index:2; }
+#form16_2 { z-index:2; }
+#form3_2 { z-index:2; }
+#form12_2 { z-index:2; }
+
+</style>
+<style id="fonts2" type="text/css">
+
+@font-face {
+	font-family: CIDFont-2BF2_104;
+	src: url("fonts/CIDFont-2BF2_104.woff") format("woff");
+}
+
+@font-face {
+	font-family: CIDFont-2BF5_10j;
+	src: url("fonts/CIDFont-2BF5_10j.woff") format("woff");
+}
+
+@font-face {
+	font-family: CIDFont-2BF6_184;
+	src: url("fonts/CIDFont-2BF6_184.woff") format("woff");
+}
+
+@font-face {
+	font-family: CIDFont-2BF7_189;
+	src: url("fonts/CIDFont-2BF7_189.woff") format("woff");
+}
+
+</style>
+<div id="pg2Overlay" style="width:100%; height:100%; position:absolute; z-index:1; background-color:rgba(0,0,0,0); -webkit-user-select: none;"></div>
+<div id="pg2" style="-webkit-user-select: none;"><object data="{% static 'formapp/2/2.svg' %}" height="1210" id="pdf2" style="width:935px; height:1210px; z-index: 0;" type="image/svg+xml" width="935"></object></div>
+<div class="text-container"><span class="t s0_2" id="t1_2">S.No. </span><span class="t v0_2 s0_2" id="t2_2">Please </span><span class="t v0_2 s0_2" id="t3_2">answer </span><span class="t v0_2 s0_2" id="t4_2">following </span><span class="t v0_2 s0_2" id="t5_2">questions </span><span class="t v0_2 s0_2" id="t6_2">in Yes </span><span class="t v0_2 s0_2" id="t7_2">or No </span><span class="t v1_2 s1_2" id="t8_2">Yes </span><span class="t v1_2 s1_2" id="t9_2">No </span>
+<span class="t s0_2" id="ta_2">4) </span><span class="t v0_2 s0_2" id="tb_2">Have you consulted any doctor for treatment </span><span class="t v0_2 s0_2" id="tc_2">or are under treatment </span><span class="t v0_2 s0_2" id="td_2">for any ailment other than common cough/cold </span><span class="t v0_2 s0_2" id="te_2">or undergone </span><span class="t v0_2 s0_2" id="tf_2">any surgical </span><span class="t v0_2 s0_2" id="tg_2">operation </span><span class="t v0_2 s0_2" id="th_2">at a hospital/clinic or undergone </span>
+<span class="t s0_2" id="ti_2">any investigations with other than normal or negative results (including X rays, ECG, blood tests, biopsies, etc.) or have you been absent from work due to any illness or injury for a </span>
+<span class="t v0_2 s0_2" id="tj_2">continuous </span><span class="t v0_2 s0_2" id="tk_2">period of more than 7 days during the last 5 years or have any surgery planned </span><span class="t v0_2 s0_2" id="tl_2">or are you currently aware that you may need to seek medical advice in the near future? </span>
+<span class="t s0_2" id="tm_2">5) </span>
+<span class="t s0_2" id="tn_2">a) </span>
+<span class="t s0_2" id="to_2">b) </span>
+<span class="t v2_2 s0_2" id="tp_2">c) </span>
+<span class="t s0_2" id="tq_2">d) </span>
+<span class="t v2_2 s0_2" id="tr_2">e) </span>
+<span class="t v0_2 s0_2" id="ts_2">Have you ever been diagnosed </span><span class="t v0_2 s0_2" id="tt_2">with or received </span><span class="t v0_2 s0_2" id="tu_2">treatment </span><span class="t v0_2 s0_2" id="tv_2">for any disability </span><span class="t v0_2 s0_2" id="tw_2">or medical condition such as but not limited to: </span>
+<span class="t s0_2" id="tx_2">Heart disease, stroke, cancer/tumor, kidney disease, lung disease/asthma/tuberculosis, liver disease/hepatitis </span>
+<span class="t s0_2" id="ty_2">Diabetes, high blood pressure, high cholesterol </span>
+<span class="t s0_2" id="tz_2">HIV/AIDS infection/sexually Transmitted Infections </span>
+<span class="t v0_2 s0_2" id="t10_2">Congenital </span><span class="t v0_2 s0_2" id="t11_2">defect/Genetic Disorders/physical deformity/Autoimmune, Genitourinary/Any disease or disorder of hearing, speech or vision excluding </span><span class="t v0_2 s0_2" id="t12_2">refractive errors </span>
+<span class="t s0_2" id="t13_2">Paralysis, Epilepsy, any mental/psychiatric disorder, any disorder of brain or nervous system </span>
+<span class="t v0_2 s0_2" id="t14_2">Arthritis, disorder of muscles/bones/joints, blood disorder, </span><span class="t v0_2 s0_2" id="t15_2">thyroid </span><span class="t v0_2 s0_2" id="t16_2">disorder, </span><span class="t v0_2 s0_2" id="t17_2">chronic </span><span class="t v0_2 s0_2" id="t18_2">digestive </span><span class="t v0_2 s0_2" id="t19_2">disorder, </span><span class="t v0_2 s0_2" id="t1a_2">endocrine </span><span class="t v0_2 s0_2" id="t1b_2">disorder </span>
+<span class="t s1_2" id="t1c_2">6) </span><span class="t s1_2" id="t1d_2">Have any of your applications, including applications for life, critical illness, health, accident or any other riders including simultaneous/renewals/revivals ever been declined, </span>
+<span class="t s1_2" id="t1e_2">deferred, withdrawn or accepted at extra premium or reduced cover or offered any special terms by Axis Max Life Insurance or any other insurance company in India or overseas? </span>
+<span class="t s0_2" id="t1f_2">7) </span><span class="t v0_2 s0_2" id="t1g_2">Have you ever been involved or planning to be involved in an occupation, </span><span class="t v0_2 s0_2" id="t1h_2">sport or hobby of a dangerous </span><span class="t v0_2 s0_2" id="t1i_2">or hazardous </span><span class="t v0_2 s0_2" id="t1j_2">nature such as mining, </span><span class="t v0_2 s0_2" id="t1k_2">diving, mountaineering, </span>
+<span class="t s0_2" id="t1l_2">parachuting, private aviation, racing, etc.? </span>
+<span class="t s0_2" id="t1m_2">8) </span><span class="t v0_2 s0_2" id="t1n_2">Do you: (a) Consume </span><span class="t v0_2 s0_2" id="t1o_2">more </span><span class="t v0_2 s0_2" id="t1p_2">than </span><span class="t v0_2 s0_2" id="t1q_2">10 cigarettes, </span><span class="t v0_2 s0_2" id="t1r_2">bidis </span><span class="t v0_2 s0_2" id="t1s_2">per day; </span><span class="t v0_2 s0_2" id="t1t_2">or (b) chew more </span><span class="t v0_2 s0_2" id="t1u_2">than </span><span class="t v0_2 s0_2" id="t1v_2">5 pouches of </span><span class="t v0_2 s0_2" id="t1w_2">tobacco </span><span class="t v0_2 s0_2" id="t1x_2">per day; or (c) consume more </span><span class="t v0_2 s0_2" id="t1y_2">than 2 </span><span class="t v0_2 s0_2" id="t1z_2">pegs </span><span class="t v0_2 s0_2" id="t20_2">of </span><span class="t v0_2 s0_2" id="t21_2">alcohol </span><span class="t v0_2 s0_2" id="t22_2">per day? </span>
+<span class="t s1_2" id="t23_2">(Please tick YES if any one or more is relevant) </span>
+<span class="t s0_2" id="t24_2">9) </span><span class="t v0_2 s0_2" id="t25_2">Do </span><span class="t v0_2 s0_2" id="t26_2">you </span><span class="t v0_2 s0_2" id="t27_2">currently/ever used </span><span class="t v0_2 s0_2" id="t28_2">any </span><span class="t v0_2 s0_2" id="t29_2">Narcotics </span><span class="t v0_2 s0_2" id="t2a_2">or </span><span class="t v0_2 s0_2" id="t2b_2">any </span><span class="t v0_2 s0_2" id="t2c_2">other </span><span class="t v0_2 s0_2" id="t2d_2">drug? </span>
+<span class="t v0_2 s0_2" id="t2e_2">Please provide </span><span class="t v0_2 s0_2" id="t2f_2">complete </span><span class="t v0_2 s0_2" id="t2g_2">details </span><span class="t v0_2 s0_2" id="t2h_2">for all </span><span class="t v0_2 s0_2" id="t2i_2">the above </span><span class="t v0_2 s0_2" id="t2j_2">questions </span><span class="t v0_2 s0_2" id="t2k_2">answered </span><span class="t v0_2 s0_2" id="t2l_2">“Yes”. </span>
+<span class="t v3_2 s2_2" id="t2m_2">Declaration*: </span><span class="t v0_2 s0_2" id="t2n_2">I declare and confirm </span><span class="t v0_2 s0_2" id="t2o_2">that I have read and understood </span><span class="t v0_2 s0_2" id="t2p_2">the form, Master Policy, Certificate </span><span class="t v0_2 s0_2" id="t2q_2">of Insurance (COI), and the terms and conditions, which form the basis of my coverage. </span><span class="t v0_2 s0_2" id="t2r_2">I have provided accurate </span>
+<span class="t s0_2" id="t2s_2">information and have not withheld any facts that could affect the risk assessment. Any misrepresentation or omission may lead to the cancellation of coverage and forfeiture of payments, as per Section 45 of the </span>
+<span class="t v0_2 s0_2" id="t2t_2">Insurance Act, 1938 (as amended). I understand </span><span class="t v0_2 s0_2" id="t2u_2">the cover will not begin until the Insurer accepts </span><span class="t v0_2 s0_2" id="t2v_2">the application, </span><span class="t v0_2 s0_2" id="t2w_2">and errors at the claim stage may invalidate </span><span class="t v0_2 s0_2" id="t2x_2">claims. I agree to pay any statutory levies or indirect taxes </span>
+<span class="t v0_2 s0_2" id="t2y_2">now or in the future. I will notify the Insurer of any changes in occupation, </span><span class="t v0_2 s0_2" id="t2z_2">financial, or health conditions that may affect underwriting. </span><span class="t v0_2 s0_2" id="t30_2">I authorize </span><span class="t v0_2 s0_2" id="t31_2">the Insurer to adjust coverage </span><span class="t v0_2 s0_2" id="t32_2">terms based on the final premium and </span>
+<span class="t s0_2" id="t33_2">acknowledge that the COI will govern the final terms. I also authorize the MPH/Lender bank to debit the premium from my loan account and remit it to the Insurer. I authorize the Master Policyholder to share the </span>
+<span class="t v0_2 s0_2" id="t34_2">necessary details with the Insurer. I authorize </span><span class="t v0_2 s0_2" id="t35_2">the Insurer to receive, store, process, and share all information and documents including my personal information, loan and income-related documents, with doctors, </span>
+<span class="t v0_2 s0_2" id="t36_2">hospitals, past or present employers, other insurance companies, and relevant entities (both within and outside India), IIB, including government </span><span class="t v0_2 s0_2" id="t37_2">bodies, insurers, reinsurers, TPAs, and the National Health Authority </span>
+<span class="t s0_2" id="t38_2">(NHA), for underwriting, claim settlement, and policy servicing or other purposes. I understand Axis Max Life Insurance may reject my proposal without providing reasons. I acknowledge that this insurance covers </span>
+<span class="t v0_2 s0_2" id="t39_2">the loan from the Master Policyholder </span><span class="t v0_2 s0_2" id="t3a_2">against </span><span class="t v0_2 s0_2" id="t3b_2">a loan default due to a contingent </span><span class="t v0_2 s0_2" id="t3c_2">event under the COI. This form will only be considered complete </span><span class="t v0_2 s0_2" id="t3d_2">upon receipt of all material information </span><span class="t v0_2 s0_2" id="t3e_2">and documents </span><span class="t v0_2 s0_2" id="t3f_2">(as mentioned </span>
+<span class="t s0_2" id="t3g_2">below). Receipt of the complete form and initial payment does not create any obligations upon the Company to underwrite the risk. The Insurer is not obligated to underwrite the risk until the cover is issued. I </span>
+<span class="t s0_2" id="t3h_2">authorize the Company to communicate with me via letter, e-mail, SMS, or WhatsApp. </span>
+<span class="t v0_2 s0_2" id="t3i_2">I/We declare that for ease of transaction and to avoid undue delay, I/we wish to pay the premium/deposit along with the this form, voluntarily </span><span class="t v0_2 s0_2" id="t3j_2">and without any influence </span><span class="t v0_2 s0_2" id="t3k_2">or obligation. I/We am/are aware that it is not </span>
+<span class="t v0_2 s0_2" id="t3l_2">mandatory to pay premium/deposit along with this form . I/We understand that the acceptance of this form </span><span class="t v0_2 s0_2" id="t3m_2">and premium </span><span class="t v0_2 s0_2" id="t3n_2">is subject to underwriting, </span><span class="t v0_2 s0_2" id="t3o_2">and in case of any shortfall in the premium </span><span class="t v0_2 s0_2" id="t3p_2">amount, I/we will pay the </span>
+<span class="t s0_2" id="t3q_2">balance upon request. </span>
+<span class="t s2_2" id="t3r_2">Assignment cum Authorization Declaration: </span><span class="t s0_2" id="t3s_2">I do hereby authorize and declare that I have received a loan from M/s </span><span class="t v0_2 s0_2" id="t3t_2">("Master Policyholder or Lender"). In order to </span>
+<span class="t v0_2 s0_2" id="t3u_2">secure the said loan, I hereby agree to assign the insurance </span><span class="t v0_2 s0_2" id="t3v_2">cover provided </span><span class="t v0_2 s0_2" id="t3w_2">to me under the above-mentioned Master Policy and the Certificate of Insurance in favor of the Master Policyholder </span><span class="t v0_2 s0_2" id="t3x_2">or Lender as per </span>
+<span class="t v0_2 s0_2" id="t3y_2">Section 38 of the Insurance Act, 1938 as amended </span><span class="t v0_2 s0_2" id="t3z_2">from time to time. The said assignment </span><span class="t v0_2 s0_2" id="t40_2">cum authorization </span><span class="t v0_2 s0_2" id="t41_2">is to the extent of the outstanding </span><span class="t v0_2 s0_2" id="t42_2">loan amount as per outstanding </span><span class="t v0_2 s0_2" id="t43_2">loan schedule </span><span class="t v0_2 s0_2" id="t44_2">to be issued by the </span>
+<span class="t v0_2 s0_2" id="t45_2">Master Policyholder or Lender on the date of occurrence of the contingent event. I hereby agree and confirm that I shall inform my Beneficiary/Nominee about the existence of this assignment cum authorization. </span>
+<span class="t s3_2" id="t46_2">Vernacular Declaration by the Declarant: </span><span class="t s1_2" id="t47_2">I hereby declare that I have fully explained the above questions and contents of form to the Member and I have truthfully recorded the answers given by the Member. </span>
+<span class="t v4_2 s4_2" id="t48_2">Disability Declaration: </span><span class="t v5_2 s5_2" id="t49_2">Declaration </span><span class="t v5_2 s5_2" id="t4a_2">to be made by authorized representative of the Member or prospect, who is a person with disability (unconnected with Axis Max Life Insurance) </span><span class="t v5_2 s5_2" id="t4b_2">I hereby declare that I have </span>
+<span class="t v5_2 s5_2" id="t4c_2">been fully explained the contents of this Membership Enrolment form, Certificate of Insurance (COI), Policy's terms and conditions. </span>
+<span class="t v6_2 s3_2" id="t4d_2">[Please tick applicable box] I/we certify that I have understood the content and confirm the above by affixing/appending signature. </span>
+<span class="t s6_2" id="t4e_2">Declaration </span><span class="t s6_2" id="t4f_2">by: </span><span class="t v7_2 s6_2" id="t4g_2">Member/Life </span><span class="t s6_2" id="t4h_2">Insured </span><span class="t s6_2" id="t4i_2">Witness </span><span class="t s6_2" id="t4j_2">for </span><span class="t s6_2" id="t4k_2">assignment </span>
+<span class="t s7_2" id="t4l_2">## </span>
+<span class="t s6_2" id="t4m_2">Declarant </span>
+<span class="t s7_2" id="t4n_2">## </span>
+<span class="t s6_2" id="t4o_2">Relationship </span><span class="t s6_2" id="t4p_2">Officer/Sales </span><span class="t s6_2" id="t4q_2">Manager/ </span><span class="t s6_2" id="t4r_2">Channel </span>
+<span class="t s6_2" id="t4s_2">Partner Representative </span>
+<span class="t s7_2" id="t4t_2">### </span>
+<span class="t v0_2 s0_2" id="t4u_2">Signature/Thumb </span><span class="t v0_2 s0_2" id="t4v_2">Impression/OTP </span><span class="t v0_2 s0_2" id="t4w_2">Conformation/ </span>
+<span class="t s0_2" id="t4x_2">Electronic Signature </span>
+<span class="t s0_2" id="t4y_2">Name </span>
+<span class="t s0_2" id="t4z_2">Place </span>
+<span class="t s1_2" id="t50_2">Date </span>
+<span class="t s1_2" id="t51_2">## Relationship, Contact Details, Address [for Declarant/Witness] </span>
+<span class="t v1_2 s1_2" id="t52_2">### I </span><span class="t v1_2 s1_2" id="t53_2">hereby declare that I have fully explained the contents of the Declaration to the Insured Member and I have truthfully recorded the answers given by the Insured Member. </span>
+<span class="t v0_2 s0_2" id="t54_2">Income Documents: </span><span class="t v0_2 s0_2" id="t55_2">(Latest individual 2/1 Years ITR along with computation </span><span class="t v0_2 s0_2" id="t56_2">of Income; </span><span class="t v0_2 s0_2" id="t57_2">or Latest Form 16; or Latest 3 Month Bank Statement (showing salary credit) and latest 3 month Salary Slip; or 6 Months Bank </span>
+<span class="t s0_2" id="t58_2">Statement (showing salary credits); or company's CA audit business accounts and balance sheet; or shareholding pattern; or partnership deed; or Trust deed, Form 26 AS for last 3 assessment years, </span><span class="t s0_2" id="t59_2">Loan sanction </span>
+<span class="t v0_2 s0_2" id="t5a_2">letter, </span><span class="t v0_2 s0_2" id="t5b_2">Customer's </span><span class="t v0_2 s0_2" id="t5c_2">past </span><span class="t v0_2 s0_2" id="t5d_2">investigation </span><span class="t v0_2 s0_2" id="t5e_2">and </span><span class="t v0_2 s0_2" id="t5f_2">treatment </span><span class="t v0_2 s0_2" id="t5g_2">reports, </span><span class="t v0_2 s0_2" id="t5h_2">Attending </span><span class="t v0_2 s0_2" id="t5i_2">physician </span><span class="t v0_2 s0_2" id="t5j_2">statements, </span><span class="t v0_2 s0_2" id="t5k_2">DOB Proof, </span><span class="t v0_2 s0_2" id="t5l_2">PAN </span><span class="t v0_2 s0_2" id="t5m_2">card/Form </span><span class="t v0_2 s0_2" id="t5n_2">60 and </span><span class="t v0_2 s0_2" id="t5o_2">Medical </span><span class="t v0_2 s0_2" id="t5p_2">Documents: </span><span class="t v0_2 s0_2" id="t5q_2">Last </span><span class="t v0_2 s0_2" id="t5r_2">6 months </span><span class="t v0_2 s0_2" id="t5s_2">medical </span><span class="t v0_2 s0_2" id="t5t_2">reports/Medical Test </span><span class="t v0_2 s0_2" id="t5u_2">(will </span><span class="t v0_2 s0_2" id="t5v_2">be conducted </span>
+<span class="t s0_2" id="t5w_2">as per board approved underwriting guidelines). </span>
+<span class="t s2_2" id="t5x_2">ASC Code: </span><span class="t s0_2" id="t5y_2">ASC Location: </span>
+<span class="t v3_2 s2_2" id="t5z_2">Source </span><span class="t v8_2 s2_2" id="t60_2">Code: </span><span class="t s0_2" id="t61_2">MPH Emp ID: </span>
+<span class="t s0_2" id="t62_2">Axis Max Life Source ID: </span><span class="t s2_2" id="t63_2">Date: </span>
+<span class="t v9_2 s8_2" id="t64_2">D D M M </span><span class="t v10_2 s8_2" id="t65_2">YYYY </span>
+<span class="t s9_2" id="t66_2">We have verified the signature, age and the income details as provided by the provided by the life assured (who is the primary borrower/ co-borrower) against records available with us, which are, Age Proof- </span><span class="t s9_2" id="t67_2">School </span>
+<span class="t s9_2" id="t68_2">certificate/Passport/Birth Certificate/Driving License (please select), Income Proof- Form 16/Income Tax returns /Latest Pay Slip/Appointment letter (please select) and ID Proof- PAN/Passport/Driving License (please select). </span><span class="t s9_2" id="t69_2">Only </span>
+<span class="t s9_2" id="t6a_2">standard age proof accepted </span>
+<span class="t v11_2 s1_2" id="t6b_2">Date and Stamp - Form Handed over to </span>
+<span class="t v11_2 s1_2" id="t6c_2">Axis Max Life Insurance SM: </span>
+<span class="t v1_2 s1_2" id="t6d_2">#Above mentioned (T&amp;C) may change based on the business group and scheme type of the MPH at the time of policy source. </span></div>
+<input data-field-name="CriticalMedicalRecord - Yes" data-objref="251 0 R" id="form1_2" imagename="2/form/251 0 R" images="110100" name="criticalmedicalrecord_yes" tabindex="111" type="checkbox" value="{{ criticalmedicalrecord_yes }}"/>
+<input data-field-name="CriticalMedicalRecord - No" data-objref="252 0 R" id="form2_2" imagename="2/form/252 0 R" images="110100" name="criticalmedicalrecord_no" tabindex="112" type="checkbox" value="{{ criticalmedicalrecord_no }}"/>
+<input data-field-name="MedicalConditions - Yes" data-objref="253 0 R" id="form3_2" imagename="2/form/253 0 R" images="110100" name="medicalconditions_yes" tabindex="113" type="checkbox" value="{{ medicalconditions_yes }}"/>
+<input data-field-name="MedicalConditions - No" data-objref="254 0 R" id="form4_2" imagename="2/form/254 0 R" images="110100" name="medicalconditions_no" tabindex="114" type="checkbox" value="{{ medicalconditions_no }}"/>
+<input data-field-name="ApplicationDeclined - Yes" data-objref="255 0 R" id="form5_2" imagename="2/form/255 0 R" images="110100" name="applicationdeclined_yes" tabindex="115" type="checkbox" value="{{ applicationdeclined_yes }}"/>
+<input data-field-name="ApplicationDeclined - No" data-objref="256 0 R" id="form6_2" imagename="2/form/256 0 R" images="110100" name="applicationdeclined_no" tabindex="116" type="checkbox" value="{{ applicationdeclined_no }}"/>
+<input data-field-name="HazardousPlans - Yes" data-objref="257 0 R" id="form7_2" imagename="2/form/257 0 R" images="110100" name="hazardousplans_yes" tabindex="117" type="checkbox" value="{{ hazardousplans_yes }}"/>
+<input data-field-name="HazardousPlans - No" data-objref="258 0 R" id="form8_2" imagename="2/form/258 0 R" images="110100" name="hazardousplans_no" tabindex="118" type="checkbox" value="{{ hazardousplans_no }}"/>
+<input data-field-name="Chainsmoker/Alcoholic - Yes" data-objref="259 0 R" id="form9_2" imagename="2/form/259 0 R" images="110100" name="chainsmoker_alcoholic_yes" tabindex="119" type="checkbox" value="{{ chainsmoker_alcoholic_yes }}"/>
+<input data-field-name="Chainsmoker/Alcoholic - No" data-objref="260 0 R" id="form10_2" imagename="2/form/260 0 R" images="110100" name="chainsmoker_alcoholic_no" tabindex="120" type="checkbox" value="{{ chainsmoker_alcoholic_no }}"/>
+<input data-field-name="Narcotics - Yes" data-objref="261 0 R" id="form11_2" imagename="2/form/261 0 R" images="110100" name="narcotics_yes" tabindex="121" type="checkbox" value="{{ narcotics_yes }}"/>
+<input data-field-name="Narcotics - No" data-objref="262 0 R" id="form12_2" imagename="2/form/262 0 R" images="110100" name="narcotics_no" tabindex="122" type="checkbox" value="{{ narcotics_no }}"/>
+<input data-field-name="MasterPolicyHolder/Lender" data-objref="263 0 R" id="form13_2" name="masterpolicyholder_lender" tabindex="124" type="text" value="{{ masterpolicyholder_lender }}"/>
+<input data-field-name="Declaration1 - Yes" data-objref="264 0 R" id="form14_2" imagename="2/form/264 0 R" images="110100" name="declaration1_yes" tabindex="123" type="checkbox" value="{{ declaration1_yes }}"/>
+<input data-field-name="Declaration2 - Yes" data-objref="265 0 R" id="form15_2" imagename="2/form/265 0 R" images="110100" name="declaration2_yes" tabindex="125" type="checkbox" value="{{ declaration2_yes }}"/>
+<input data-field-name="Declaration3 - Yes" data-objref="266 0 R" id="form16_2" imagename="2/form/266 0 R" images="110100" name="declaration3_yes" tabindex="126" type="checkbox" value="{{ declaration3_yes }}"/>
+<!-- call to setup Radio and Checkboxes as images, without this call images dont work for them -->
+<script type="text/javascript">replaceChecks(false);</script>
+</div></div></div></div></form>
+</div>
+<script src="{% static 'formapp/js/config.js' %}" type="text/javascript"></script>
+<script type="text/javascript">FormViewer.setup();</script>
+</body>
+</html>

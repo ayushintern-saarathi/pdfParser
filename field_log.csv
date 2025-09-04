@@ -1,0 +1,127 @@
+data-field-name,name
+Application No,application_no
+BusinessLoan,businessloan
+MSMELoan,msmeloan
+SMELoan,smeloan
+Account No,account_no
+First Disbursement Date,first_disbursement_date
+Loan Amount,loan_amount
+Product Name,product_name
+Applicant Type - Borrower,applicant_type_borrower
+Applicant Type - CoBorrower,applicant_type_coborrower
+Applicant Type - KeyPerson,applicant_type_keyperson
+Applicant Type - Guarantor,applicant_type_guarantor
+Applicant Type - Trustee,applicant_type_trustee
+Share - Above50,share_above50
+Share - Below50,share_below50
+Share - NIL,share_nil
+Applicant Name,applicant_name
+DOB,dob
+Gender - Male,gender_male
+Gender - Female,gender_female
+Gender - Transgender,gender_transgender
+ABHA No,abha_no
+Nationality - Indian,nationality_indian
+Nationality - NRI,nationality_nri
+Nationality - Overseas,nationality_overseas
+Nationality - Others,nationality_others
+Occupation - Salaried,occupation_salaried
+Occupation - Self,occupation_self
+Occupation - Self_home,occupation_self_home
+Occupation - Agri,occupation_agri
+Occupation - Retired,occupation_retired
+Occupation - Student,occupation_student
+Occupation - Houswife,occupation_houswife
+Occupation - Others,occupation_others
+Education - Illiterate,education_illiterate
+Education - Primary,education_primary
+Education - Secondary,education_secondary
+Education - Graduate,education_graduate
+Education - Diploma,education_diploma
+PAN,pan
+Annual Income,annual_income
+MPHFinanced - Yes,mphfinanced_yes
+MPHFinanced - No,mphfinanced_no
+Premium Amount,premium_amount
+Cheque No,cheque_no
+Payee Bank,payee_bank
+Period,period
+ROI,roi
+MoratoriumPeriod - Yes,moratoriumperiod_yes
+MoratoriumPeriod - No,moratoriumperiod_no
+InterestPayment - Yes,interestpayment_yes
+InterestPayment - No,interestpayment_no
+CoverType - Level,covertype_level
+CoverType - Reducing,covertype_reducing
+CoverType - Hybrid,covertype_hybrid
+Benefit Assured,benefit_assured
+ATPD Assured - Yes,atpd_assured_yes
+CIA - Yes,cia_yes
+CIA - No,cia_no
+CI_Option - Gold,ci_option_gold
+CI_Option - Silver,ci_option_silver
+CI Period,ci_period
+Benefit Formula,benefit_formula
+Max Benefit Amount,max_benefit_amount
+Promotion - Yes,promotion_yes
+Promotion - No,promotion_no
+Address,address
+Landmark,landmark
+State,state
+Pincode,pincode
+City,city
+Mobile No,mobile_no
+Landline No,landline_no
+Email,email
+Proposer Name,proposer_name
+Proposer DOB,proposer_dob
+Proposer Relationship,proposer_relationship
+P_Gender - Male,p_gender_male
+P_Gender - Female,p_gender_female
+P_Gender - Transgender,p_gender_transgender
+Nominee1_Email,nominee1_email
+Nominee1_Address,nominee1_address
+Nominee1_AccNo,nominee1_accno
+Nominee1_IFSC,nominee1_ifsc
+Nominee1_Name,nominee1_name
+Nominee1_DOB,nominee1_dob
+Nominee1_Gender,nominee1_gender
+Nominee1_Relation,nominee1_relation
+Nominee1_Share,nominee1_share
+Nominee1_Mobile,nominee1_mobile
+Nominee2_Email,nominee2_email
+Nominee2_Address,nominee2_address
+Nominee2_AccNo,nominee2_accno
+Nominee2_IFSC,nominee2_ifsc
+Nominee2_Name,nominee2_name
+Nominee2_DOB,nominee2_dob
+Nominee2_Gender,nominee2_gender
+Nominee2_Relation,nominee2_relation
+Nominee2_Share,nominee2_share
+Nominee2_Mobile,nominee2_mobile
+Appointee_Name,appointee_name
+Appointee_DOB,appointee_dob
+Appointee_Gender,appointee_gender
+Appointee_Relation,appointee_relation
+Height_cm,height_cm
+Weight_cm,weight_cm
+OtherInsurance - Yes,otherinsurance_yes
+OtherInsurance - No,otherinsurance_no
+CriminalRecord - Yes,criminalrecord_yes
+CriminalRecord - No,criminalrecord_no
+CriticalMedicalRecord - Yes,criticalmedicalrecord_yes
+CriticalMedicalRecord - No,criticalmedicalrecord_no
+MedicalConditions - Yes,medicalconditions_yes
+MedicalConditions - No,medicalconditions_no
+ApplicationDeclined - Yes,applicationdeclined_yes
+ApplicationDeclined - No,applicationdeclined_no
+HazardousPlans - Yes,hazardousplans_yes
+HazardousPlans - No,hazardousplans_no
+Chainsmoker/Alcoholic - Yes,chainsmoker_alcoholic_yes
+Chainsmoker/Alcoholic - No,chainsmoker_alcoholic_no
+Narcotics - Yes,narcotics_yes
+Narcotics - No,narcotics_no
+MasterPolicyHolder/Lender,masterpolicyholder_lender
+Declaration1 - Yes,declaration1_yes
+Declaration2 - Yes,declaration2_yes
+Declaration3 - Yes,declaration3_yes

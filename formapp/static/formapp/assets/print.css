@@ -1,0 +1,48 @@
+/* static/formapp/css/print.css */
+@media print {
+    * {
+      box-sizing: border-box !important;
+    }
+  
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      overflow: visible !important;
+      background: white !important;
+    }
+  
+    body {
+      transform: scale(1) !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+  
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+  
+    .no-print,
+    header,
+    footer,
+    nav,
+    button {
+      display: none !important;
+    }
+  
+    #form-to-print {
+      width: 100vw;
+      height: auto;
+      position: static;
+      transform: none !important;
+      zoom: 1 !important;
+    }
+  
+    img {
+      max-width: 100% !important;
+      height: auto !important;
+    }
+  }
+  
